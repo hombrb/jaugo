@@ -1,0 +1,17 @@
+name = "jaugo-api"
+main = "src/worker.ts"
+compatibility_date = "2026-09-01"
+
+# API en lecture seule, compatible avec le plan gratuit :
+# l'ingestion tourne dans GitHub Actions (.github/workflows/ingest.yml) et publie des tuiles dans R2.
+# Créer le bucket avec : pnpm wrangler r2 bucket create jaugo-data
+[[r2_buckets]]
+binding = "DATA"
+bucket_name = "jaugo-data"
+
+[vars]
+# Origines autorisées (CORS), séparées par des virgules. "*" pour tout autoriser.
+ALLOWED_ORIGINS = "*"
+
+[observability]
+enabled = true
