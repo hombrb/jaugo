@@ -199,6 +199,11 @@ Wrangler ne trouve pas de configuration à la racine. C'est le cas sur une versi
 `apps/web/out` n'a pas été généré avant le déploiement. Le champ `build.command` de `wrangler.jsonc` lance le
 build du site avant chaque `wrangler deploy` / `wrangler versions upload` : vérifiez que la branche déployée le contient.
 
+### 5.5 Erreur « Your Wrangler configuration is missing a `previews` block »
+
+Les branches autres que la production sont déployées en *Preview* par `npx wrangler preview`, qui exige un bloc
+`previews` dans `wrangler.jsonc`. Il est présent : les previews lisent le bucket `jaugo-data` (le Worker n'y écrit jamais).
+
 ---
 
 ## 6. API seule : Cloudflare Worker

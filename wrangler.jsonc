@@ -18,5 +18,11 @@
   // Tuiles publiées par GitHub Actions (.github/workflows/ingest.yml).
   "r2_buckets": [{ "binding": "DATA", "bucket_name": "jaugo-data" }],
   "vars": { "ALLOWED_ORIGINS": "*" },
+  // Previews (une par branche/PR, via `wrangler preview` dans Workers Builds).
+  // Le Worker ne fait que lire R2 (aucune écriture) : les previews peuvent lire le bucket de production.
+  "previews": {
+    "vars": { "ALLOWED_ORIGINS": "*" },
+    "r2_buckets": [{ "binding": "DATA", "bucket_name": "jaugo-data" }]
+  },
   "observability": { "enabled": true }
 }
