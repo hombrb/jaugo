@@ -1,0 +1,111 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-good: #16a34a;
+  --color-mid: #f59e0b;
+  --color-bad: #ef4444;
+  --color-stale: #9ca3af;
+  --color-accent: #2563eb;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', Roboto, system-ui, sans-serif;
+}
+
+:root {
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --surface-2: #f3f4f6;
+  --ink: #0b0f17;
+  --ink-2: #4b5563;
+  --ink-3: #6b7280;
+  --line: rgba(15, 23, 42, 0.1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #05070b;
+    --surface: #11151c;
+    --surface-2: #1b212b;
+    --ink: #f5f7fa;
+    --ink-2: #b6beca;
+    --ink-3: #8a94a3;
+    --line: rgba(255, 255, 255, 0.1);
+    color-scheme: dark;
+  }
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+/* Pins de prix sur la carte */
+.jaugo-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 14px;
+  color: #fff;
+  font: 700 13px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  border: 2px solid #fff;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+.jaugo-pin[data-selected='true'] {
+  transform: scale(1.15);
+  z-index: 2;
+}
+.jaugo-pin[data-recommended='true'] {
+  height: 34px;
+  min-width: 64px;
+  font-size: 15px;
+  border-radius: 17px;
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.25), 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+.jaugo-me {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.2);
+}
+.maplibregl-ctrl-attrib {
+  font-size: 10px;
+}
+/* Sous la pastille de contexte */
+.maplibregl-ctrl-top-right {
+  top: calc(env(safe-area-inset-top) + 68px);
+}

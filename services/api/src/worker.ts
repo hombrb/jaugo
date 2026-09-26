@@ -24,6 +24,7 @@ function kvStore(kv: KVNamespace): SnapshotStore {
 
 // État par isolate : réutilisé entre requêtes tant que l'isolate vit.
 let handler: ((r: Request) => Promise<Response>) | null = null;
+let bootstrap: Promise<unknown> | null = null;
 
 async function runIngest(env: Env): Promise<string> {
   const { snapshot, report } = await ingest({ log: (m) => console.log(m) });
@@ -40,7 +41,10 @@ export default {
     const response = await handler(request);
     // Premier démarrage : aucun snapshot encore écrit par le cron.
     if (response.status === 503 && new URL(request.url).pathname !== '/v1/health') {
-      ctx.waitUntil(runIngest(env).catch((e) => console.error('ingest', String(e))));
+      bootstrap ??= runIngest(env)
+        .catch((e) => console.error('ingest', String(e)))
+        .finally(() => (bootstrap = null));
+      ctx.waitUntil(bootstrap);
     }
     return response;
   },

@@ -9,3 +9,4 @@ dist/
 .DS_Store
 next-env.d.ts
 test-results/
+apps/web/public/maplibre/
