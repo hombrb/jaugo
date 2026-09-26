@@ -1,0 +1,19 @@
+// Déploiement « tout-en-un » depuis la racine du dépôt (Workers Builds connecté à GitHub) :
+// un seul Worker sert la web app statique (apps/web/out) et l'API /v1/* sur la même origine.
+// Build command : pnpm run build   ·   Deploy command : npx wrangler deploy
+// (services/api/wrangler.toml reste disponible pour déployer l'API seule.)
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jaugo",
+  "main": "services/api/src/worker.ts",
+  "compatibility_date": "2026-09-01",
+  "assets": {
+    "directory": "apps/web/out",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page"
+  },
+  // Tuiles publiées par GitHub Actions (.github/workflows/ingest.yml).
+  "r2_buckets": [{ "binding": "DATA", "bucket_name": "jaugo-data" }],
+  "vars": { "ALLOWED_ORIGINS": "*" },
+  "observability": { "enabled": true }
+}
