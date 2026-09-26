@@ -20,6 +20,7 @@ import { useNow } from '@/hooks/useNow';
 import { usePreferences } from '@/hooks/usePreferences';
 import { useSearch } from '@/hooks/useSearch';
 import { useStation } from '@/hooks/useStation';
+import { useStationHistory } from '@/hooks/useStationHistory';
 import { Attribution } from './Attribution';
 import { FilterSheet } from './FilterSheet';
 import { HeroCard } from './HeroCard';
@@ -64,6 +65,7 @@ export function HomeScreen() {
   const result = search.data?.result ?? null;
   const reference = result?.referencePrice ?? null;
   const detail = useStation(selectedId);
+  const history = useStationHistory(selectedId);
 
   const mapModel = useMemo(
     () => (result && search.origin ? buildMapModel(search.origin, result) : null),
@@ -151,6 +153,8 @@ export function HomeScreen() {
           ranked={selectedRanked}
           station={detail.data?.station ?? null}
           referencePrice={reference}
+          fuel={prefs.fuel}
+          history={history}
           loading={detail.loading}
           error={detail.error}
           now={now}

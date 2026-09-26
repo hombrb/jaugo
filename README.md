@@ -59,6 +59,7 @@ pnpm --filter @jaugo/ingest snapshot   # snapshot complet dans .data/snapshot.js
 | --- | --- |
 | `GET /v1/search?lat&lon&fuel&radius&heading&mode&speed` | Stations classées + recommandation. `mode` = `ahead` (défaut) ou `around`. |
 | `GET /v1/stations/:id` | Fiche complète d'une station |
+| `GET /v1/stations/:id/history` | Historique des prix (un relevé par jour, 365 derniers jours) |
 | `GET /v1/health` | État du snapshot |
 
 La position est arrondie à ~100 m par le client **et** par le serveur, puis n'est jamais journalisée ni stockée.
@@ -73,7 +74,11 @@ au format compact (`packages/core/src/tile-codec.ts`) et n'écrit dans Cloudflar
 Le Worker ne lit que les tuiles couvrant le rayon demandé et les garde en cache : cela tient dans les 10 ms CPU
 du plan gratuit. **Coût d'hébergement : 0 €.**
 
-Pas encore fait : enrichissement des enseignes via OpenStreetMap (le champ `brand` est prévu), historique (V2).
+Historique : au premier passage après midi (heure de Paris), l'ingestion relève le prix du jour de chaque station
+dans `v1/history/{année}/{tuile}.json` (`packages/core/src/history.ts`). Seuls les changements de prix sont gardés,
+soit quelques dizaines de Mo par an.
+
+Pas encore fait : enrichissement des enseignes via OpenStreetMap (le champ `brand` est prévu), import de l'historique antérieur (archives annuelles du flux officiel).
 
 ## Règles d'architecture
 

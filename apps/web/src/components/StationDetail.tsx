@@ -10,17 +10,22 @@ import {
   FUELS,
   isOpenAt,
   parisDayMinutes,
+  type FuelId,
   type RankedStation,
   type Station,
 } from '@jaugo/core';
+import type { StationHistoryResponse } from '@jaugo/api';
 import { cx } from '@/lib/cx';
 import { GainText } from './GainText';
 import { Freshness, PriceDelta } from './Indicators';
+import { PriceHistory } from './PriceHistory';
 
 interface Props {
   ranked: RankedStation | null;
   station: Station | null;
   referencePrice: number | null;
+  fuel: FuelId;
+  history: { data: StationHistoryResponse | null; loading: boolean };
   loading: boolean;
   error: string | null;
   now: number;
@@ -29,7 +34,7 @@ interface Props {
 }
 
 /** Fiche station : tous les prix, horaires, services, automate 24/24, ruptures. */
-export function StationDetail({ ranked, station, referencePrice, loading, error, now, onGo, onBack }: Props) {
+export function StationDetail({ ranked, station, referencePrice, fuel, history, loading, error, now, onGo, onBack }: Props) {
   const title = station?.brand ?? station?.address ?? ranked?.address ?? 'Station';
   const date = new Date(now);
   const today = parisDayMinutes(date).day;
@@ -112,6 +117,10 @@ export function StationDetail({ ranked, station, referencePrice, loading, error,
                 </div>
               );
             })}
+          </Section>
+
+          <Section title={`Évolution du prix · ${FUEL_LABELS[fuel]}`}>
+            <PriceHistory history={history.data} fuel={fuel} loading={history.loading} />
           </Section>
 
           <Section title="Horaires">

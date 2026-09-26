@@ -1,4 +1,5 @@
 export * from './blob-store';
+export * from './history';
 export * from './ingest';
 export * from './normalize';
 export * from './opendatasoft';

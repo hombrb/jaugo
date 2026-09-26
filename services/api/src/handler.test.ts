@@ -1,7 +1,7 @@
 import { destination, type Snapshot, type Station } from '@jaugo/core';
-import type { SearchResponse, StationResponse } from '@jaugo/api';
+import type { SearchResponse, StationHistoryResponse, StationResponse } from '@jaugo/api';
 import { describe, expect, it } from 'vitest';
-import { buildTileSet, memoryStore } from '@jaugo/ingest';
+import { buildTileSet, memoryStore, recordDailyHistory } from '@jaugo/ingest';
 import { createApiHandler, parseSearchQuery } from './handler';
 import { snapshotRepository, tiledRepository } from './repository';
 
@@ -109,6 +109,25 @@ describe('tiledRepository', () => {
     for (const [k, v] of buildTileSet(updated).files) store.data.set(k, v);
     t = 2000;
     expect((await repo.near(origin, 10))?.find((s) => s.id === '1')?.prices.gazole?.price).toBe(1.5);
+  });
+
+  it('serves the daily price history of a station', async () => {
+    const store = memoryStore(files());
+    const day1 = new Date(now.getTime() - 3 * 86_400_000);
+    await recordDailyHistory(snapshot, store, { now: day1, force: true });
+    const cheaper = { ...snapshot, stations: snapshot.stations.map((s) => (s.id === '1' ? { ...s, prices: { gazole: { price: 1.75, updatedAt: now.toISOString() } } } : s)) };
+    await recordDailyHistory(cheaper, store, { now, force: true });
+    const h = createApiHandler({ repository: tiledRepository(store), clock: () => now });
+    const res = await h(new Request('https://api.test/v1/stations/1/history'));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as StationHistoryResponse;
+    expect(body.to - body.from).toBe(365);
+    expect(body.series.gazole?.map((p) => p[1])).toEqual([1800, 1750]);
+    expect(body.series.gazole?.[1]?.[0]).toBe(body.to);
+    expect((await h(new Request('https://api.test/v1/stations/999/history'))).status).toBe(404);
+    // Sans relevé : réponse vide, pas d'erreur.
+    const fresh = createApiHandler({ repository: tiledRepository(memoryStore(files())) });
+    expect(((await (await fresh(new Request('https://api.test/v1/stations/2/history'))).json()) as StationHistoryResponse).series).toEqual({});
   });
 
   it('returns 503 when nothing has been published', async () => {

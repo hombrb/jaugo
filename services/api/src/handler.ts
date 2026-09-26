@@ -1,10 +1,11 @@
-import { isFuelId, roundCoord, searchStations, type SearchMode } from '@jaugo/core';
-import type { ErrorResponse, SearchQuery, SearchResponse, StationResponse } from '@jaugo/api';
+import { historyWindow, isFuelId, parisDay, roundCoord, searchStations, type SearchMode } from '@jaugo/core';
+import { HISTORY_MAX_DAYS, type ErrorResponse, type SearchQuery, type SearchResponse, type StationHistoryResponse, type StationResponse } from '@jaugo/api';
 import type { StationRepository } from './repository';
 
 export interface HandlerOptions {
   repository: StationRepository;
   allowedOrigins?: string;
+  clock?: () => Date;
 }
 
 type Handler = (request: Request) => Promise<Response>;
@@ -64,6 +65,17 @@ export function createApiHandler(options: HandlerOptions): Handler {
         const { stationCount: _count, ...dataMeta } = meta;
         const body: StationResponse = { meta: dataMeta, station };
         return json(body, 200, { ...cors, 'cache-control': 'public, max-age=300' });
+      }
+
+      const h = /^\/v1\/stations\/([\w-]{1,32})\/history$/.exec(path);
+      if (h) {
+        const today = parisDay(options.clock?.() ?? new Date());
+        const from = today.day - HISTORY_MAX_DAYS;
+        const years = [...new Set([parisDay(new Date(from * 86_400_000)).year, today.year])];
+        const history = await repo.history(h[1]!, years);
+        if (!history) return error(404, 'not_found', 'Station inconnue', cors);
+        const body: StationHistoryResponse = { from, to: today.day, series: historyWindow(history, from) };
+        return json(body, 200, { ...cors, 'cache-control': 'public, max-age=3600' });
       }
 
       return error(404, 'not_found', 'Route inconnue', cors);

@@ -1,5 +1,5 @@
 /** Contrat HTTP de l'API Jaugo, partagé par le serveur, le web et le futur client Expo. */
-import type { DataSource, FuelId, SearchMode, SearchResult, Station } from '@jaugo/core';
+import type { DataSource, EpochDay, FuelId, SearchMode, SearchResult, Station, StationHistory } from '@jaugo/core';
 
 export const API_VERSION = 'v1';
 
@@ -32,6 +32,17 @@ export interface SearchResponse {
 export interface StationResponse {
   meta: DataMeta;
   station: Station;
+}
+
+/** Jours d'historique renvoyés au maximum. */
+export const HISTORY_MAX_DAYS = 365;
+
+export interface StationHistoryResponse {
+  /** Premier et dernier jour de la fenêtre (jours depuis 1970, calendrier de Paris). */
+  from: EpochDay;
+  to: EpochDay;
+  /** Courbes en escalier par carburant (voir core/history.ts), vides tant qu'aucun relevé n'existe. */
+  series: StationHistory;
 }
 
 export interface ErrorResponse {
