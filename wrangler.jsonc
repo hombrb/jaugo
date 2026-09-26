@@ -7,6 +7,9 @@
   "name": "jaugo",
   "main": "services/api/src/worker.ts",
   "compatibility_date": "2026-09-01",
+  // Wrangler lance lui-meme le build du site avant chaque deploy / versions upload :
+  // Workers Builds fonctionne donc meme si la « Build command » du dashboard est vide.
+  "build": { "command": "pnpm run build" },
   "assets": {
     "directory": "apps/web/out",
     "binding": "ASSETS",

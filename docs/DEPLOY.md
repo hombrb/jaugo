@@ -167,7 +167,7 @@ Tableau de bord Cloudflare : **Workers & Pages → Create → Workers → Import
 | --- | --- |
 | Project name | `jaugo`, identique au champ `name` de `wrangler.jsonc` |
 | Root directory | *(vide, racine du dépôt)* |
-| Build command | `pnpm run build` |
+| Build command | *(vide possible : `wrangler.jsonc` lance `pnpm run build` via `build.command`)* |
 | Deploy command | `npx wrangler deploy` |
 | Variable de build | `NODE_VERSION` = `22` |
 
@@ -193,6 +193,11 @@ Pour un domaine personnalisé : Worker `jaugo` → **Settings → Domains & Rout
 Wrangler ne trouve pas de configuration à la racine. C'est le cas sur une version du dépôt antérieure à l'ajout de
 `wrangler.jsonc` : vérifiez que la branche déployée le contient. Pour déployer l'API seule à la place, réglez
 **Root directory** sur `services/api` et **Deploy command** sur `pnpm exec wrangler deploy`.
+
+### 5.4 Erreur « The directory specified by the "assets.directory" field … does not exist »
+
+`apps/web/out` n'a pas été généré avant le déploiement. Le champ `build.command` de `wrangler.jsonc` lance le
+build du site avant chaque `wrangler deploy` / `wrangler versions upload` : vérifiez que la branche déployée le contient.
 
 ---
 
