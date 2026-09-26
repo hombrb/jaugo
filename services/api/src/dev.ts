@@ -1,36 +1,35 @@
 /**
- * Serveur de développement Node : même handler que le Worker, snapshot en fichier.
- * `pnpm dev:api` → http://localhost:8787
+ * Serveur de développement Node : même handler et même lecture par tuiles que le Worker,
+ * avec un « R2 » local dans .data/r2. `pnpm dev:api` → http://localhost:8787
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { dirname, resolve } from 'node:path';
-import type { Snapshot } from '@jaugo/core';
-import { ingest } from '@jaugo/ingest';
+import { resolve } from 'node:path';
+import { DATA_PATHS, type TileManifest } from '@jaugo/core';
+import { buildTileSet, fsStore, ingest, publishTileSet } from '@jaugo/ingest';
 import { createApiHandler } from './handler';
+import { tiledRepository } from './repository';
 
 const PORT = Number(process.env.PORT ?? 8787);
-const FILE = resolve(process.env.SNAPSHOT_FILE ?? new URL('../../../.data/snapshot.json', import.meta.url).pathname);
+const ROOT = resolve(process.env.DATA_DIR ?? new URL('../../../.data/r2', import.meta.url).pathname);
 const REFRESH_MS = 15 * 60 * 1000;
-
-let snapshot: Snapshot | null = existsSync(FILE) ? (JSON.parse(readFileSync(FILE, 'utf8')) as Snapshot) : null;
+const store = fsStore(ROOT);
 
 async function refresh() {
   try {
-    const res = await ingest({ log: (m) => console.log(`[ingest] ${m}`) });
-    snapshot = res.snapshot;
-    mkdirSync(dirname(FILE), { recursive: true });
-    writeFileSync(FILE, JSON.stringify(snapshot));
+    const { snapshot } = await ingest({ log: (m) => console.log(`[ingest] ${m}`) });
+    await publishTileSet(buildTileSet(snapshot), store, { log: (m) => console.log(`[ingest] ${m}`) });
   } catch (e) {
     console.error('[ingest]', e instanceof Error ? e.message : e);
   }
 }
 
-const stale = !snapshot || Date.now() - Date.parse(snapshot.generatedAt) > REFRESH_MS;
+const raw = await store.get(DATA_PATHS.manifest);
+const manifest = raw ? (JSON.parse(raw) as TileManifest) : null;
+const stale = !manifest || Date.now() - Date.parse(manifest.generatedAt) > REFRESH_MS;
 if (stale && process.env.OFFLINE !== '1') await refresh();
 if (process.env.OFFLINE !== '1') setInterval(refresh, REFRESH_MS).unref();
 
-const handler = createApiHandler({ loadSnapshot: async () => snapshot });
+const handler = createApiHandler({ repository: tiledRepository(store, { manifestTtlMs: 5_000 }) });
 
 createServer(async (req, res) => {
   const request = new Request(`http://localhost:${PORT}${req.url ?? '/'}`, {
@@ -40,6 +39,4 @@ createServer(async (req, res) => {
   const response = await handler(request);
   res.writeHead(response.status, Object.fromEntries(response.headers));
   res.end(Buffer.from(await response.arrayBuffer()));
-}).listen(PORT, () => {
-  console.log(`API Jaugo sur http://localhost:${PORT} (${snapshot?.stations.length ?? 0} stations)`);
-});
+}).listen(PORT, () => console.log(`API Jaugo sur http://localhost:${PORT} (données : ${ROOT})`));

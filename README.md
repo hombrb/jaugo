@@ -28,8 +28,8 @@ jaugo/
   apps/mobile       Expo, à créer plus tard
   packages/core     Logique pure en TypeScript : géo, cap, cône, score, qualité, formats, types
   packages/api      Contrat HTTP et client de l'API, partagés entre web et mobile
-  services/ingest   Ingestion du flux officiel (API Opendatasoft, XML roulez-eco en secours)
-  services/api      API : Cloudflare Worker (+ cron d'ingestion toutes les 15 min) et serveur Node de dev
+  services/ingest   Ingestion du flux officiel (API Opendatasoft, XML roulez-eco en secours) et publication des tuiles
+  services/api      API en lecture seule : Cloudflare Worker (lit les tuiles dans R2) et serveur Node de dev
 ```
 
 ## Démarrer en local
@@ -42,13 +42,15 @@ pnpm dev          # API sur :8787 (ingère le flux au démarrage) + web sur :300
 ```
 
 Ou séparément : `pnpm dev:api` puis `pnpm dev:web`. L'URL de l'API se règle avec `NEXT_PUBLIC_API_URL`
-(voir `apps/web/.env.example`). `OFFLINE=1 pnpm dev:api` réutilise le snapshot `.data/snapshot.json` sans réseau.
+(voir `apps/web/.env.example`). Le serveur de dev ingère le flux et publie les tuiles dans `.data/r2`
+(un « R2 » local), puis sert l'API avec le même code que le Worker. `OFFLINE=1 pnpm dev:api` réutilise ces tuiles sans réseau.
 
 ```bash
 pnpm test         # Vitest (core, ingest, api)
 pnpm typecheck    # tous les paquets
 pnpm build        # export statique de la web app dans apps/web/out
-pnpm --filter @jaugo/ingest snapshot   # génère .data/snapshot.json
+pnpm --filter @jaugo/ingest publish:tiles --fs ../../.data/r2   # ingestion + tuiles en local
+pnpm --filter @jaugo/ingest snapshot   # snapshot complet dans .data/snapshot.json
 ```
 
 ## API
@@ -64,10 +66,12 @@ La position est arrondie à ~100 m par le client **et** par le serveur, puis n'e
 ## Données
 
 Source : flux officiel « Prix des carburants en France – flux instantané v2 » (ministère de l'Économie –
-prix-carburants.gouv.fr), sous Licence ouverte. L'ingestion convertit les dates (heure de Paris) en UTC,
-écarte les coordonnées invalides et les prix aberrants (au-delà de ±30 % de la médiane départementale),
-puis écrit un snapshot (~9 800 stations, ~9 Mo) dans Cloudflare KV. Le Worker garde en mémoire le snapshot
-parsé et un index spatial en grille ; une recherche prend moins d'une milliseconde.
+prix-carburants.gouv.fr), sous Licence ouverte. L'ingestion tourne toutes les 30 minutes dans GitHub Actions.
+Elle convertit les dates (heure de Paris) en UTC, écarte les coordonnées invalides et les prix aberrants
+(au-delà de ±30 % de la médiane départementale). Elle découpe ensuite les ~9 800 stations en tuiles de 0,25°
+au format compact (`packages/core/src/tile-codec.ts`) et n'écrit dans Cloudflare R2 que les tuiles modifiées.
+Le Worker ne lit que les tuiles couvrant le rayon demandé et les garde en cache : cela tient dans les 10 ms CPU
+du plan gratuit. **Coût d'hébergement : 0 €.**
 
 Pas encore fait : enrichissement des enseignes via OpenStreetMap (le champ `brand` est prévu), historique (V2).
 
@@ -82,7 +86,8 @@ Pas encore fait : enrichissement des enseignes via OpenStreetMap (le champ `bran
 
 ## Déploiement
 
-Voir [docs/DEPLOY.md](docs/DEPLOY.md) (Cloudflare Workers + KV pour l'API, Cloudflare Pages pour le web).
+Voir [docs/DEPLOY.md](docs/DEPLOY.md) : GitHub Actions pour l'ingestion, R2 pour les tuiles, Worker gratuit pour l'API
+et Cloudflare Pages pour le web.
 
 ## Sécurité routière
 

@@ -8,3 +8,5 @@ export * from './format';
 export * from './nav';
 export * from './map-model';
 export * from './adapters';
+export * from './tiles';
+export * from './tile-codec';

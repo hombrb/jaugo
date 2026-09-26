@@ -1,10 +1,9 @@
-import { SOURCE_ATTRIBUTION, StationSearch, isFuelId, type SearchMode, type Snapshot } from '@jaugo/core';
-import type { DataMeta, ErrorResponse, SearchQuery, SearchResponse, StationResponse } from '@jaugo/api';
-import { roundCoord } from '@jaugo/core';
+import { isFuelId, roundCoord, searchStations, type SearchMode } from '@jaugo/core';
+import type { ErrorResponse, SearchQuery, SearchResponse, StationResponse } from '@jaugo/api';
+import type { StationRepository } from './repository';
 
 export interface HandlerOptions {
-  /** Renvoie le snapshot courant (mis en cache par l'appelant). */
-  loadSnapshot: () => Promise<Snapshot | null>;
+  repository: StationRepository;
   allowedOrigins?: string;
 }
 
@@ -15,16 +14,7 @@ type Handler = (request: Request) => Promise<Response>;
  * Ne journalise ni ne stocke jamais la position reçue.
  */
 export function createApiHandler(options: HandlerOptions): Handler {
-  let indexed: { key: string; search: StationSearch } | null = null;
-
-  async function getSearch(): Promise<{ snapshot: Snapshot; search: StationSearch } | null> {
-    const snapshot = await options.loadSnapshot();
-    if (!snapshot) return null;
-    if (indexed?.key !== snapshot.generatedAt) {
-      indexed = { key: snapshot.generatedAt, search: new StationSearch(snapshot.stations) };
-    }
-    return { snapshot, search: indexed.search };
-  }
+  const repo = options.repository;
 
   return async (request) => {
     const cors = corsHeaders(request, options.allowedOrigins ?? '*');
@@ -36,12 +26,11 @@ export function createApiHandler(options: HandlerOptions): Handler {
 
     try {
       if (path === '/v1/health') {
-        const snapshot = await options.loadSnapshot();
+        const m = await repo.meta();
+        const { stationCount = 0, ...meta } = m ?? {};
         return json(
-          snapshot
-            ? { ok: true, stations: snapshot.stations.length, ...meta(snapshot) }
-            : { ok: false, stations: 0 },
-          snapshot ? 200 : 503,
+          m ? { ok: true, stations: stationCount, ...meta } : { ok: false, stations: 0 },
+          m ? 200 : 503,
           { ...cors, 'cache-control': 'no-store' },
         );
       }
@@ -49,10 +38,11 @@ export function createApiHandler(options: HandlerOptions): Handler {
       if (path === '/v1/search') {
         const parsed = parseSearchQuery(url.searchParams);
         if ('error' in parsed) return error(400, 'bad_request', parsed.error, cors);
-        const ctx = await getSearch();
-        if (!ctx) return error(503, 'unavailable', 'Données indisponibles, réessayez dans un instant', cors);
         const q = parsed.query;
-        const result = ctx.search.search({
+        const [m, pool] = await Promise.all([repo.meta(), repo.near(q, q.radiusKm)]);
+        if (!m || !pool) return error(503, 'unavailable', 'Données indisponibles, réessayez dans un instant', cors);
+        const { stationCount: _count, ...meta } = m;
+        const result = searchStations(pool, {
           lat: q.lat,
           lon: q.lon,
           fuel: q.fuel,
@@ -61,17 +51,18 @@ export function createApiHandler(options: HandlerOptions): Handler {
           mode: q.mode,
           speedKmh: q.speedKmh,
         });
-        const body: SearchResponse = { meta: meta(ctx.snapshot), query: q, result };
+        const body: SearchResponse = { meta, query: q, result };
         return json(body, 200, { ...cors, 'cache-control': 'public, max-age=60' });
       }
 
       const m = /^\/v1\/stations\/([\w-]{1,32})$/.exec(path);
       if (m) {
-        const ctx = await getSearch();
-        if (!ctx) return error(503, 'unavailable', 'Données indisponibles', cors);
-        const station = ctx.search.get(m[1]!);
+        const meta = await repo.meta();
+        if (!meta) return error(503, 'unavailable', 'Données indisponibles', cors);
+        const station = await repo.byId(m[1]!);
         if (!station) return error(404, 'not_found', 'Station inconnue', cors);
-        const body: StationResponse = { meta: meta(ctx.snapshot), station };
+        const { stationCount: _count, ...dataMeta } = meta;
+        const body: StationResponse = { meta: dataMeta, station };
         return json(body, 200, { ...cors, 'cache-control': 'public, max-age=300' });
       }
 
@@ -119,15 +110,6 @@ export function parseSearchQuery(p: URLSearchParams): { query: SearchQuery } | {
       ...(heading !== undefined ? { heading } : {}),
       ...(speed !== undefined ? { speedKmh: speed } : {}),
     },
-  };
-}
-
-function meta(s: Snapshot): DataMeta {
-  return {
-    source: s.source,
-    attribution: SOURCE_ATTRIBUTION,
-    sourceUpdatedAt: s.sourceUpdatedAt,
-    generatedAt: s.generatedAt,
   };
 }
 

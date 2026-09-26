@@ -1,55 +1,30 @@
-import { ingest } from '@jaugo/ingest';
-import type { Snapshot } from '@jaugo/core';
 import { createApiHandler } from './handler';
-import { cachedLoader, type SnapshotStore } from './snapshot-cache';
+import { tiledRepository, type BlobReader } from './repository';
 
+/**
+ * API en lecture seule, compatible avec le plan gratuit des Workers : l'ingestion tourne
+ * dans GitHub Actions et publie des tuiles dans R2 ; chaque requête ne lit que les tuiles utiles.
+ */
 export interface Env {
-  SNAPSHOTS: KVNamespace;
+  DATA: R2Bucket;
   ALLOWED_ORIGINS?: string;
 }
 
-const SNAPSHOT_KEY = 'snapshot:v1';
-const VERSION_KEY = 'snapshot:v1:version';
-
-function kvStore(kv: KVNamespace): SnapshotStore {
+function r2Reader(bucket: R2Bucket): BlobReader {
   return {
-    version: () => kv.get(VERSION_KEY),
-    read: () => kv.get<Snapshot>(SNAPSHOT_KEY, 'json'),
-    async write(snapshot) {
-      await kv.put(SNAPSHOT_KEY, JSON.stringify(snapshot));
-      await kv.put(VERSION_KEY, snapshot.generatedAt);
+    async get(key) {
+      const obj = await bucket.get(key);
+      return obj ? obj.text() : null;
     },
   };
 }
 
-// État par isolate : réutilisé entre requêtes tant que l'isolate vit.
+// État par isolate : tuiles parsées réutilisées entre requêtes tant que l'isolate vit.
 let handler: ((r: Request) => Promise<Response>) | null = null;
-let bootstrap: Promise<unknown> | null = null;
-
-async function runIngest(env: Env): Promise<string> {
-  const { snapshot, report } = await ingest({ log: (m) => console.log(m) });
-  await kvStore(env.SNAPSHOTS).write(snapshot);
-  return `${report.source}: ${report.stations} stations`;
-}
 
 export default {
-  async fetch(request, env, ctx): Promise<Response> {
-    handler ??= createApiHandler({
-      loadSnapshot: cachedLoader(kvStore(env.SNAPSHOTS)),
-      allowedOrigins: env.ALLOWED_ORIGINS,
-    });
-    const response = await handler(request);
-    // Premier démarrage : aucun snapshot encore écrit par le cron.
-    if (response.status === 503 && new URL(request.url).pathname !== '/v1/health') {
-      bootstrap ??= runIngest(env)
-        .catch((e) => console.error('ingest', String(e)))
-        .finally(() => (bootstrap = null));
-      ctx.waitUntil(bootstrap);
-    }
-    return response;
-  },
-
-  async scheduled(_controller, env, ctx): Promise<void> {
-    ctx.waitUntil(runIngest(env).then((m) => console.log(m)));
+  async fetch(request, env): Promise<Response> {
+    handler ??= createApiHandler({ repository: tiledRepository(r2Reader(env.DATA)), allowedOrigins: env.ALLOWED_ORIGINS });
+    return handler(request);
   },
 } satisfies ExportedHandler<Env>;

@@ -51,11 +51,14 @@ export function dropOutlierPrices(stations: readonly Station[]): { stations: Sta
   return { stations: out, dropped };
 }
 
-/** Ouvert maintenant ? null si horaires inconnus. `now` est interprété en heure de Paris. */
-export function isOpenAt(station: Station, now: Date): boolean | null {
+/**
+ * Ouvert maintenant ? null si horaires inconnus. `now` est interprété en heure de Paris ;
+ * on peut passer l'heure locale déjà calculée pour éviter de la recalculer par station.
+ */
+export function isOpenAt(station: Station, now: Date | { day: number; minutes: number }): boolean | null {
   if (station.automate24) return true;
   if (!station.hours || station.hours.length === 0) return null;
-  const { day, minutes } = parisDayMinutes(now);
+  const { day, minutes } = now instanceof Date ? parisDayMinutes(now) : now;
   const today = station.hours.find((h) => h.day === day);
   if (!today) return null;
   if (today.closed) return false;
@@ -76,14 +79,17 @@ function toMinutes(hhmm: string): number | null {
 }
 
 /** Jour (1 = lundi) et minutes depuis minuit à Paris. */
+let parisFormat: Intl.DateTimeFormat | null = null;
+
 export function parisDayMinutes(now: Date): { day: number; minutes: number } {
-  const parts = new Intl.DateTimeFormat('en-GB', {
+  parisFormat ??= new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Paris',
     weekday: 'short',
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
-  }).formatToParts(now);
+  });
+  const parts = parisFormat.formatToParts(now);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   return { day: days.indexOf(get('weekday')) + 1, minutes: Number(get('hour')) * 60 + Number(get('minute')) };

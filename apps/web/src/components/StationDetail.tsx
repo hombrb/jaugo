@@ -87,7 +87,7 @@ export function StationDetail({ ranked, station, loading, error, now, onGo, onBa
                       <div className="font-semibold">{FUEL_LABELS[f]}</div>
                       <div className={cx('text-sm', stale ? 'text-stale' : 'text-ink-3')}>
                         {shortage
-                          ? `Rupture ${shortage.type} depuis ${formatAge(ageHoursSince(shortage.since, new Date(now)))}`
+                          ? `Rupture ${shortage.type === 'definitive' ? 'définitive' : 'temporaire'} depuis ${formatAge(ageHoursSince(shortage.since, new Date(now)))}`
                           : `${formatAge(age)}${age !== null && age > EXCLUDED_AFTER_HOURS ? ' · exclu du classement' : ''}`}
                       </div>
                     </div>

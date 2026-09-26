@@ -1,0 +1,32 @@
+name: Ingestion des prix
+
+# Ingère le flux officiel et publie les tuiles dans Cloudflare R2.
+# Toutes les 30 min : reste sous les 2 000 min/mois gratuites d'un dépôt privé
+# (chaque run compte pour au moins 1 min). Dépôt public : on peut passer à */15.
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @jaugo/ingest...
+      - run: pnpm --filter @jaugo/ingest publish:tiles
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}

@@ -77,13 +77,13 @@ importers:
       '@jaugo/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@jaugo/ingest':
-        specifier: workspace:*
-        version: link:../ingest
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^5.20260926.1
         version: 5.20260926.1
+      '@jaugo/ingest':
+        specifier: workspace:*
+        version: link:../ingest
       tsx:
         specifier: ^4.23.15
         version: 4.23.15

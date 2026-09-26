@@ -5,10 +5,13 @@
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "snapshot": "tsx src/cli.ts"
+    "snapshot": "tsx src/cli.ts",
+    "publish:tiles": "tsx src/publish-cli.ts"
   },
   "dependencies": {
     "@jaugo/core": "workspace:*",

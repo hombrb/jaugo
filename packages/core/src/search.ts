@@ -1,5 +1,5 @@
 import { angleDiffDeg, bearingDeg, distanceKm, type LatLon } from './geo';
-import { EXCLUDED_AFTER_HOURS, isOpenAt, median, priceAgeHours, STALE_AFTER_HOURS } from './quality';
+import { EXCLUDED_AFTER_HOURS, isOpenAt, median, parisDayMinutes, priceAgeHours, STALE_AFTER_HOURS } from './quality';
 import { GridIndex } from './spatial';
 import type { FuelId, Station } from './types';
 
@@ -141,8 +141,12 @@ export class StationSearch {
     return this.byId.get(id);
   }
 
+  candidates(center: LatLon, radiusKm: number): Station[] {
+    return this.index.candidates(center, radiusKm);
+  }
+
   search(params: SearchParams): SearchResult {
-    return searchStations(this.index.candidates(params, params.radiusKm), params);
+    return searchStations(this.candidates(params, params.radiusKm), params);
   }
 }
 
@@ -199,6 +203,7 @@ export function searchStations(pool: readonly Station[], params: SearchParams): 
   }
 
   const referencePrice = median(area.filter((c) => !c.excluded).map((c) => c.price!));
+  const localTime = parisDayMinutes(now);
 
   const ranked = area.map((c): RankedStation => {
     const offHighway = onHighway && !c.station.highway;
@@ -222,7 +227,7 @@ export function searchStations(pool: readonly Station[], params: SearchParams): 
       ...(c.station.brand ? { brand: c.station.brand } : {}),
       highway: c.station.highway,
       automate24: c.station.automate24,
-      openNow: isOpenAt(c.station, now),
+      openNow: isOpenAt(c.station, localTime),
       distanceKm: round(c.distance, 3),
       bearing: round(c.bearing, 1),
       relativeAngle: c.relativeAngle === null ? null : round(c.relativeAngle, 1),

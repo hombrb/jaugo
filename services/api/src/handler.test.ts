@@ -1,8 +1,9 @@
 import { destination, type Snapshot, type Station } from '@jaugo/core';
 import type { SearchResponse, StationResponse } from '@jaugo/api';
 import { describe, expect, it } from 'vitest';
+import { buildTileSet, memoryStore } from '@jaugo/ingest';
 import { createApiHandler, parseSearchQuery } from './handler';
-import { cachedLoader } from './snapshot-cache';
+import { snapshotRepository, tiledRepository } from './repository';
 
 const origin = { lat: 48.8566, lon: 2.3522 };
 const now = new Date();
@@ -29,7 +30,7 @@ const snapshot: Snapshot = {
   stations: [station('1', 0, 3, 1.8), station('2', 10, 5, 1.7), station('3', 180, 4, 1.6), station('4', -20, 6, 1.9)],
 };
 
-const handler = createApiHandler({ loadSnapshot: async () => snapshot });
+const handler = createApiHandler({ repository: snapshotRepository(async () => snapshot) });
 const get = (path: string, headers: Record<string, string> = {}) =>
   handler(new Request(`https://api.test${path}`, { headers }));
 
@@ -59,7 +60,7 @@ describe('API handler', () => {
   });
 
   it('answers 503 without data and handles CORS preflight', async () => {
-    const empty = createApiHandler({ loadSnapshot: async () => null, allowedOrigins: 'https://jaugo.app' });
+    const empty = createApiHandler({ repository: snapshotRepository(async () => null), allowedOrigins: 'https://jaugo.app' });
     const res = await empty(new Request('https://api.test/v1/search?lat=48&lon=2', { headers: { origin: 'https://jaugo.app' } }));
     expect(res.status).toBe(503);
     expect(res.headers.get('access-control-allow-origin')).toBe('https://jaugo.app');
@@ -69,31 +70,49 @@ describe('API handler', () => {
   });
 });
 
-describe('cachedLoader', () => {
-  it('re-reads the snapshot only when its version changes', async () => {
-    let version = 'a';
-    let reads = 0;
+describe('tiledRepository', () => {
+  const withServices = { ...snapshot, stations: snapshot.stations.map((s) => (s.id === '3' ? { ...s, services: ['Wifi'] } : s)) };
+  const files = () => Object.fromEntries(buildTileSet(withServices).files);
+
+  it('serves the same results as the full snapshot', async () => {
+    const tiled = createApiHandler({ repository: tiledRepository(memoryStore(files())) });
+    const path = `/v1/search?lat=${origin.lat}&lon=${origin.lon}&fuel=gazole&radius=10&heading=0`;
+    const a = (await (await tiled(new Request(`https://api.test${path}`))).json()) as SearchResponse;
+    const b = (await (await get(path)).json()) as SearchResponse;
+    expect(a.result.stations.map((s) => s.id)).toEqual(b.result.stations.map((s) => s.id));
+    const health = await (await tiled(new Request('https://api.test/v1/health'))).json();
+    expect(health).toMatchObject({ ok: true, stations: 4 });
+  });
+
+  it('merges services back into station details', async () => {
+    const repo = tiledRepository(memoryStore(files()));
+    expect((await repo.byId('3'))?.services).toEqual(['Wifi']);
+    expect(await repo.byId('999')).toBeNull();
+  });
+
+  it('reads only the tiles covering the radius and caches them', async () => {
+    const store = memoryStore(files());
+    const reads: string[] = [];
+    const repo = tiledRepository({ get: (k) => (reads.push(k), store.get(k)) });
+    await repo.near(origin, 5);
+    await repo.near(origin, 5);
+    expect(reads.filter((k) => k.includes('/tiles/')).length).toBeLessThanOrEqual(4);
+    expect(new Set(reads).size).toBe(reads.length);
+  });
+
+  it('reloads a tile when its hash changes', async () => {
     let t = 0;
-    const load = cachedLoader(
-      {
-        version: async () => version,
-        read: async () => {
-          reads++;
-          return { ...snapshot, generatedAt: version };
-        },
-        write: async () => {},
-      },
-      1000,
-      () => t,
-    );
-    await load();
-    await load();
+    const store = memoryStore(files());
+    const repo = tiledRepository(store, { manifestTtlMs: 1000, clock: () => t });
+    expect((await repo.near(origin, 10))?.find((s) => s.id === '1')?.prices.gazole?.price).toBe(1.8);
+    const updated = { ...snapshot, stations: snapshot.stations.map((s) => (s.id === '1' ? { ...s, prices: { gazole: { price: 1.5, updatedAt: now.toISOString() } } } : s)) };
+    for (const [k, v] of buildTileSet(updated).files) store.data.set(k, v);
     t = 2000;
-    await load();
-    expect(reads).toBe(1);
-    version = 'b';
-    t = 4000;
-    expect((await load())?.generatedAt).toBe('b');
-    expect(reads).toBe(2);
+    expect((await repo.near(origin, 10))?.find((s) => s.id === '1')?.prices.gazole?.price).toBe(1.5);
+  });
+
+  it('returns 503 when nothing has been published', async () => {
+    const h = createApiHandler({ repository: tiledRepository(memoryStore()) });
+    expect((await h(new Request('https://api.test/v1/search?lat=48&lon=2'))).status).toBe(503);
   });
 });
