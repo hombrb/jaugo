@@ -35,7 +35,7 @@ export function NavPicker({ open, current, onPick, onClose }: { open: boolean; c
                 className="flex min-h-[60px] w-full items-center justify-between border-b border-line px-1 text-[16px] last-of-type:border-0 active:opacity-70"
               >
                 {NAV_APP_LABELS[a]}
-                {current === a && <span className="text-[13px] text-accent">Par défaut</span>}
+                {current === a && <span className="text-[13px] text-ink-3">Par défaut</span>}
               </button>
             ))}
             <button type="button" onClick={onClose} className="mt-2 min-h-[52px] w-full rounded-full border border-line text-[16px] text-ink-2">

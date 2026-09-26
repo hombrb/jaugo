@@ -79,7 +79,7 @@ export function StationDetail({ ranked, station, referencePrice, loading, error,
       <button
         type="button"
         onClick={onGo}
-        className="mt-4 flex min-h-[56px] w-full items-center justify-center rounded-full bg-accent text-[17px] font-semibold text-white active:opacity-90"
+        className="mt-4 flex min-h-[56px] w-full items-center justify-center rounded-full bg-accent text-[17px] font-semibold text-accent-ink active:opacity-90"
       >
         Y aller
       </button>

@@ -174,7 +174,7 @@ export function HomeScreen() {
               {result.totalInArea} station{result.totalInArea > 1 ? 's' : ''}
             </span>
             <span className="text-ink-3">·</span>
-            <button type="button" onClick={() => setFilter('sort')} className="text-accent underline underline-offset-2">
+            <button type="button" onClick={() => setFilter('sort')} className="text-ink underline decoration-ink-3 underline-offset-2">
               Triées par {SORT_LABELS[sort]}
             </button>
             {search.loading && <span className="ml-auto size-2 animate-pulse rounded-full bg-accent" aria-label="Actualisation" />}
@@ -195,7 +195,7 @@ export function HomeScreen() {
                 <button
                   type="button"
                   onClick={() => update({ radiusKm: nextRadius })}
-                  className="mt-3 min-h-[52px] w-full rounded-full bg-accent text-[16px] font-semibold text-white"
+                  className="mt-3 min-h-[52px] w-full rounded-full bg-accent text-[16px] font-semibold text-accent-ink"
                 >
                   Élargir à {nextRadius} km
                 </button>
@@ -341,7 +341,7 @@ function StatusView({
       <div className="py-2">
         <p className="text-[17px] font-semibold">Localisation nécessaire</p>
         <p className="mt-1 text-[15px] text-ink-2">{msg}</p>
-        <button type="button" onClick={() => window.location.reload()} className="mt-4 min-h-[56px] w-full rounded-full bg-accent text-[17px] font-semibold text-white">
+        <button type="button" onClick={() => window.location.reload()} className="mt-4 min-h-[56px] w-full rounded-full bg-accent text-[17px] font-semibold text-accent-ink">
           Réessayer
         </button>
       </div>
@@ -352,7 +352,7 @@ function StatusView({
       <div className="py-2">
         <p className="text-[17px] font-semibold">Serveur injoignable</p>
         <p className="mt-1 text-[15px] text-ink-2">Impossible de récupérer les prix ({error}).</p>
-        <button type="button" onClick={onRetry} className="mt-4 min-h-[56px] w-full rounded-full bg-accent text-[17px] font-semibold text-white">
+        <button type="button" onClick={onRetry} className="mt-4 min-h-[56px] w-full rounded-full bg-accent text-[17px] font-semibold text-accent-ink">
           Réessayer
         </button>
       </div>

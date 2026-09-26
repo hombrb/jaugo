@@ -34,7 +34,7 @@ export function HeroCard({ station, referencePrice, navApp, onGo, onChangeNav, o
     >
       <button type="button" onClick={onOpen} className="block w-full text-left" aria-label={`Voir la fiche : ${title}`}>
         <div className="flex items-center gap-2 text-[13px] font-medium">
-          <span className="text-accent">Meilleur choix</span>
+          <span className="inline-flex items-center gap-1.5 font-semibold text-ink"><span className="size-1.5 rounded-full bg-ink" aria-hidden="true" />Meilleur choix</span>
           {tags.map((t) => (
             <span key={String(t)} className="text-ink-3">
               · {t}
@@ -68,7 +68,7 @@ export function HeroCard({ station, referencePrice, navApp, onGo, onChangeNav, o
         <button
           type="button"
           onClick={onGo}
-          className="flex min-h-[56px] flex-1 items-center justify-center gap-2 rounded-full bg-accent text-[17px] font-semibold text-white active:opacity-90"
+          className="flex min-h-[56px] flex-1 items-center justify-center gap-2 rounded-full bg-accent text-[17px] font-semibold text-accent-ink active:opacity-90"
         >
           Y aller
           {navApp && <span className="text-[14px] font-normal opacity-80">avec {NAV_APP_LABELS[navApp]}</span>}

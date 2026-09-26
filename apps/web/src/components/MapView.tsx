@@ -19,7 +19,7 @@ export interface MapViewProps {
 
 const STYLES = {
   light: 'https://tiles.openfreemap.org/styles/positron',
-  dark: 'https://tiles.openfreemap.org/styles/fiord',
+  dark: 'https://tiles.openfreemap.org/styles/dark',
 };
 const FRANCE: [number, number] = [2.35, 46.6];
 /** Nombre max d'étiquettes de prix ; les autres stations sont des points colorés. */
@@ -72,12 +72,12 @@ export function MapView({ model, me, selectedId, focus, onSelect, padding }: Map
     const addArea = () => {
       if (m.getSource('area')) return;
       m.addSource('area', { type: 'geojson', data: areaGeoJson(areaRef.current) });
-      m.addLayer({ id: 'area-fill', type: 'fill', source: 'area', paint: { 'fill-color': '#5e5ce6', 'fill-opacity': 0.06 } });
+      m.addLayer({ id: 'area-fill', type: 'fill', source: 'area', paint: { 'fill-color': prefersDark() ? '#ffffff' : '#111113', 'fill-opacity': prefersDark() ? 0.06 : 0.05 } });
       m.addLayer({
         id: 'area-line',
         type: 'line',
         source: 'area',
-        paint: { 'line-color': '#5e5ce6', 'line-width': 1.5, 'line-opacity': 0.6 },
+        paint: { 'line-color': prefersDark() ? '#ffffff' : '#111113', 'line-width': 1.2, 'line-opacity': 0.45, 'line-dasharray': [3, 2] },
       });
     };
     const addDots = () => {
