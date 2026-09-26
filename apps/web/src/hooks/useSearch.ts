@@ -52,6 +52,7 @@ export function useSearch(input: SearchInput, enabled = true): SearchState & { r
   });
   const last = useRef<{ key: string; pos: LatLon; heading: number | null; at: number } | null>(null);
   const cacheLoaded = useRef(false);
+  const inflight = useRef<AbortController | null>(null);
   const [nonce, setNonce] = useState(0);
 
   // Mode dégradé : derniers résultats connus affichés immédiatement.
@@ -82,31 +83,41 @@ export function useSearch(input: SearchInput, enabled = true): SearchState & { r
     }
     last.current = { key, pos: position, heading, at: now };
 
+    // On n'annule la requête en cours que pour en lancer une nouvelle : une position qui ne justifie pas
+    // de recherche (iOS en émet environ une par seconde) ne doit pas l'interrompre, sinon aucune
+    // réponse n'arrive tant que les positions tombent plus vite que l'API ne répond.
+    inflight.current?.abort();
     const ctrl = new AbortController();
-    let settled = false;
+    inflight.current = ctrl;
     setState((s) => ({ ...s, loading: true, error: null }));
     api
       .search({ lat: position.lat, lon: position.lon, fuel, radiusKm, heading, mode, speedKmh }, { signal: ctrl.signal })
       .then((response) => {
-        settled = true;
+        if (ctrl.signal.aborted) return;
+        inflight.current = null;
         const fetchedAt = Date.now();
         storage.set<CachedSearch>(CACHE_KEY, { response, origin: position, fetchedAt });
         setState({ data: response, origin: position, loading: false, error: null, offline: false, fetchedAt });
       })
       .catch((e: unknown) => {
         if (ctrl.signal.aborted) return;
-        settled = true;
+        inflight.current = null;
         last.current = null; // permet de réessayer au prochain changement
         const message = e instanceof Error ? e.message : 'Erreur réseau';
         setState((s) => ({ ...s, loading: false, error: message, offline: Boolean(s.data) }));
       });
-    return () => {
-      ctrl.abort();
-      // Requête annulée avant sa réponse (ex. rafale de positions juste après l'autorisation) :
-      // elle ne compte pas comme faite, sinon le seuil de 500 m bloquerait la suivante.
-      if (!settled) last.current = prev;
-    };
   }, [enabled, position, heading, speedKmh, fuel, radiusKm, mode, key, nonce]);
+
+  // Désactivation ou démontage : on annule la requête en cours, qui ne compte alors pas comme faite.
+  useEffect(() => {
+    if (!enabled) return;
+    return () => {
+      if (!inflight.current) return;
+      inflight.current.abort();
+      inflight.current = null;
+      last.current = null;
+    };
+  }, [enabled]);
 
   const retry = () => {
     last.current = null;
