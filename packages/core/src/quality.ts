@@ -4,6 +4,17 @@ export const STALE_AFTER_HOURS = 72;
 export const EXCLUDED_AFTER_HOURS = 7 * 24;
 export const OUTLIER_TOLERANCE = 0.3;
 
+export type Freshness = 'fresh' | 'recent' | 'aging' | 'stale' | 'unknown';
+
+/** Fraîcheur d'un prix : ≤ 6 h, ≤ 24 h, ≤ 72 h, au-delà (grisé). */
+export function freshnessOf(ageHours: number | null | undefined): Freshness {
+  if (ageHours === null || ageHours === undefined) return 'unknown';
+  if (ageHours <= 6) return 'fresh';
+  if (ageHours <= 24) return 'recent';
+  if (ageHours <= STALE_AFTER_HOURS) return 'aging';
+  return 'stale';
+}
+
 export function median(values: readonly number[]): number | null {
   if (values.length === 0) return null;
   const s = [...values].sort((a, b) => a - b);

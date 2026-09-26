@@ -1,48 +1,33 @@
 'use client';
-import { formatDistance, formatPrice, formatAge, type RankedStation } from '@jaugo/core';
-import { LEVEL_CLASSES } from '@/lib/colors';
+import { formatAge, formatDistance, formatPrice, type RankedStation } from '@jaugo/core';
 import { cx } from '@/lib/cx';
-import { GainText } from './GainText';
+import { Freshness, PriceDelta } from './Indicators';
 import { stationLabels } from './StationName';
 
-/** Rangée compacte (alternatives et liste). */
-export function StationRow({ station, onClick, selected }: { station: RankedStation; onClick: () => void; selected?: boolean }) {
-  const level = LEVEL_CLASSES[station.priceLevel];
+/** Rangée de liste, sobre : nom et distance à gauche, prix et indicateurs à droite. */
+export function StationRow({ station, referencePrice, onClick }: { station: RankedStation; referencePrice: number | null; onClick: () => void }) {
   const { title, subtitle } = stationLabels(station);
+  const note = station.shortage
+    ? 'Rupture sur ce carburant'
+    : station.excluded
+      ? `Prix trop ancien · ${formatAge(station.priceAgeHours)}`
+      : `${subtitle} · ${formatDistance(station.distanceKm)}`;
   return (
     <button
       type="button"
       onClick={onClick}
-      className={cx(
-        'flex min-h-[60px] w-full items-center gap-3 rounded-2xl px-3 py-1.5 text-left active:bg-surface-2',
-        selected && 'bg-surface-2',
-        station.excluded && 'opacity-60',
-      )}
+      className={cx('flex min-h-[64px] w-full items-center gap-3 py-2.5 text-left active:opacity-70', station.excluded && 'opacity-50')}
     >
-      <span className={cx('h-10 w-1.5 shrink-0 rounded-full', level.bg)} aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-semibold text-ink">{title}</span>
-        <span className="block truncate text-[13px] text-ink-3">
-          {station.shortage
-            ? 'Rupture sur ce carburant'
-            : station.excluded
-              ? `Prix trop ancien (${formatAge(station.priceAgeHours)})`
-              : station.stale
-                ? `Prix ${formatAge(station.priceAgeHours)}`
-                : subtitle}
-        </span>
+        <span className="block truncate text-[15px] font-medium">{title}</span>
+        <span className="num block truncate text-[13px] text-ink-3">{note}</span>
       </span>
       <span className="shrink-0 text-right">
-        <span className={cx('num block text-2xl font-bold leading-tight', level.text)}>{formatPrice(station.price)}</span>
-        <span className="num block text-[13px] text-ink-2">
-          {formatDistance(station.distanceKm)}
-          {!station.excluded && (
-            <>
-              {' · '}
-              <GainText gain={station.gain} className="text-[13px]" short />
-            </>
-          )}
+        <span className="flex items-center justify-end gap-2">
+          <Freshness ageHours={station.priceAgeHours} withText={false} />
+          <span className={cx('num text-[17px] font-semibold', station.shortage && 'text-ink-3 line-through')}>{formatPrice(station.price)}</span>
         </span>
+        {!station.excluded && <PriceDelta price={station.price} reference={referencePrice} level={station.priceLevel} className="block text-[12px]" />}
       </span>
     </button>
   );

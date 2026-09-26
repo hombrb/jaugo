@@ -43,3 +43,11 @@ const DAY_NAMES = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 
 export function dayName(day: number): string {
   return DAY_NAMES[day - 1] ?? '';
 }
+
+/** Écart au prix de référence en centimes : « −4 c », « +2 c », « = » sous 0,5 c. */
+export function formatCentsDelta(price: number | null, reference: number | null): string | null {
+  if (price === null || reference === null) return null;
+  const c = Math.round((price - reference) * 100);
+  if (c === 0) return '=';
+  return `${c > 0 ? '+' : '−'}${Math.abs(c)} c`;
+}

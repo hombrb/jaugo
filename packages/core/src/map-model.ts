@@ -1,6 +1,7 @@
 import { searchAreaRing } from './geo';
 import type { LatLon } from './geo';
 import type { PriceLevel, SearchResult } from './search';
+import { freshnessOf, type Freshness } from './quality';
 import { formatPrice } from './format';
 
 export interface MapPin {
@@ -10,6 +11,7 @@ export interface MapPin {
   label: string;
   level: PriceLevel;
   recommended: boolean;
+  freshness: Freshness;
   /** 0 = moins cher, 1 = plus cher (pour la colorisation en dégradé). */
   rank: number | null;
 }
@@ -36,6 +38,7 @@ export function buildMapModel(center: LatLon, result: SearchResult): MapModel {
       label: s.price === null ? '—' : formatPrice(s.price),
       level: s.excluded && s.price !== null && s.priceLevel !== 'stale' ? 'unknown' : s.priceLevel,
       recommended: result.recommended?.id === s.id,
+      freshness: freshnessOf(s.priceAgeHours),
       rank: s.excluded || s.price === null || max === min ? null : Math.round(((s.price - min) / (max - min)) * 100) / 100,
     })),
   };

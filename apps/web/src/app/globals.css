@@ -1,11 +1,15 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-good: #16a34a;
-  --color-mid: #f59e0b;
-  --color-bad: #ef4444;
-  --color-stale: #9ca3af;
-  --color-accent: #2563eb;
+  --color-accent: var(--accent);
+  --color-accent-ink: #ffffff;
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-fresh: var(--good);
+  --color-recent: var(--recent);
+  --color-aging: var(--warn);
+  --color-stale: var(--muted);
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
@@ -13,29 +17,44 @@
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
   --color-line: var(--line);
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', Roboto, system-ui, sans-serif;
+  --color-pin: var(--pin);
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, system-ui, sans-serif;
 }
 
 :root {
-  --bg: #eef1f5;
+  --accent: #5e5ce6;
+  --good: #1fa750;
+  --recent: #d4a106;
+  --warn: #e8850c;
+  --bad: #e5484d;
+  --muted: #a1a1aa;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f3f4f6;
-  --ink: #0b0f17;
-  --ink-2: #4b5563;
-  --ink-3: #6b7280;
-  --line: rgba(15, 23, 42, 0.1);
+  --surface-2: #f4f4f5;
+  --ink: #111113;
+  --ink-2: #52525b;
+  --ink-3: #8e8e93;
+  --line: #e4e4e7;
+  --pin: #111113;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #05070b;
-    --surface: #11151c;
-    --surface-2: #1b212b;
-    --ink: #f5f7fa;
-    --ink-2: #b6beca;
-    --ink-3: #8a94a3;
-    --line: rgba(255, 255, 255, 0.1);
+    --accent: #6e6cf0;
+    --good: #30d158;
+    --recent: #ffd60a;
+    --warn: #ff9f0a;
+    --bad: #ff453a;
+    --muted: #71717a;
+    --bg: #000000;
+    --surface: #0f0f11;
+    --surface-2: #1c1c1f;
+    --ink: #f5f5f7;
+    --ink-2: #a1a1aa;
+    --ink-3: #75757d;
+    --line: #2a2a2e;
+    --pin: #0f0f11;
     color-scheme: dark;
   }
 }
@@ -52,11 +71,11 @@ body {
 body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
 }
 
 .num {
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -66,46 +85,51 @@ body {
   scrollbar-width: none;
 }
 
-/* Pins de prix sur la carte */
+/* Pins de prix : pilules neutres, la couleur ne sert qu'aux indicateurs */
 .jaugo-pin {
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-width: 52px;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 14px;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border-radius: 16px;
+  background: var(--pin);
   color: #fff;
-  font: 700 13px/1 var(--font-sans);
+  font: 600 14px/1 var(--font-sans);
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-  border: 2px solid #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 4px 12px rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   cursor: pointer;
-  transition: transform 120ms ease;
+  transition: transform 140ms ease, background 140ms ease;
 }
-.jaugo-pin[data-selected='true'] {
-  transform: scale(1.15);
-  z-index: 2;
+.jaugo-pin::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dot, var(--muted));
 }
 .jaugo-pin[data-recommended='true'] {
-  height: 34px;
-  min-width: 64px;
-  font-size: 15px;
-  border-radius: 17px;
-  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.25), 0 4px 10px rgba(0, 0, 0, 0.3);
+  background: var(--accent);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.jaugo-pin[data-selected='true'] {
+  background: #fff;
+  color: #111113;
+  border-color: #111113;
+  transform: scale(1.08);
 }
 .jaugo-me {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  background: var(--color-accent);
+  background: #0a84ff;
   border: 3px solid #fff;
-  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 0 0 8px rgba(10, 132, 255, 0.18);
 }
 .maplibregl-ctrl-attrib {
   font-size: 10px;
 }
-/* Sous la pastille de contexte */
 .maplibregl-ctrl-top-right {
-  top: calc(env(safe-area-inset-top) + 68px);
+  top: 0;
 }

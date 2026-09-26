@@ -1,26 +1,27 @@
-import type { PriceLevel } from '@jaugo/core';
+import type { Freshness, PriceLevel } from '@jaugo/core';
 
-/** Couleurs signifiantes : vert moins cher, orange dans la moyenne, rouge plus cher, gris ancien. */
-export const LEVEL_CLASSES: Record<PriceLevel, { text: string; bg: string; ring: string }> = {
-  low: { text: 'text-good', bg: 'bg-good', ring: 'ring-good' },
-  mid: { text: 'text-mid', bg: 'bg-mid', ring: 'ring-mid' },
-  high: { text: 'text-bad', bg: 'bg-bad', ring: 'ring-bad' },
-  stale: { text: 'text-stale', bg: 'bg-stale', ring: 'ring-stale' },
-  unknown: { text: 'text-stale', bg: 'bg-stale', ring: 'ring-stale' },
+/** Point de fraîcheur du prix : vert ≤ 6 h, jaune ≤ 24 h, orange ≤ 72 h, gris au-delà. */
+export const FRESHNESS_VAR: Record<Freshness, string> = {
+  fresh: 'var(--good)',
+  recent: 'var(--recent)',
+  aging: 'var(--warn)',
+  stale: 'var(--muted)',
+  unknown: 'var(--muted)',
 };
 
-export const LEVEL_HEX: Record<PriceLevel, string> = {
-  low: '#16a34a',
-  mid: '#f59e0b',
-  high: '#ef4444',
-  stale: '#9ca3af',
-  unknown: '#9ca3af',
-};
-
-export const LEVEL_LABEL: Record<PriceLevel, string> = {
-  low: 'Moins cher que la moyenne',
-  mid: 'Dans la moyenne',
-  high: 'Plus cher que la moyenne',
+export const FRESHNESS_LABEL: Record<Freshness, string> = {
+  fresh: 'Prix récent',
+  recent: 'Prix du jour',
+  aging: 'Prix de plus de 24 h',
   stale: 'Prix ancien',
-  unknown: 'Prix indisponible',
+  unknown: 'Date inconnue',
+};
+
+/** Couleur de l'écart au prix moyen (texte discret). */
+export const LEVEL_TEXT: Record<PriceLevel, string> = {
+  low: 'text-good',
+  mid: 'text-ink-3',
+  high: 'text-bad',
+  stale: 'text-ink-3',
+  unknown: 'text-ink-3',
 };

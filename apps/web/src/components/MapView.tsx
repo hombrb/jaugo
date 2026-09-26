@@ -2,7 +2,7 @@
 import type { LatLon, MapModel } from '@jaugo/core';
 import * as maplibregl from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
-import { LEVEL_HEX } from '@/lib/colors';
+import { FRESHNESS_VAR } from '@/lib/colors';
 
 /**
  * Implémentation web de la carte (MapLibre + tuiles OpenFreeMap).
@@ -19,11 +19,14 @@ export interface MapViewProps {
 
 const STYLES = {
   light: 'https://tiles.openfreemap.org/styles/positron',
-  dark: 'https://tiles.openfreemap.org/styles/dark',
+  dark: 'https://tiles.openfreemap.org/styles/fiord',
 };
 const FRANCE: [number, number] = [2.35, 46.6];
 /** Nombre max d'étiquettes de prix ; les autres stations sont des points colorés. */
-const MAX_LABELS = 12;
+const MAX_LABELS = 10;
+/** Encombrement d'une étiquette, en px, pour éviter les chevauchements. */
+const LABEL_W = 84;
+const LABEL_H = 38;
 
 // Worker servi depuis /public (voir scripts/copy-maplibre-worker.mjs).
 maplibregl.setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
@@ -62,17 +65,19 @@ export function MapView({ model, me, selectedId, focus, onSelect, padding }: Map
     });
     m.touchZoomRotate.disableRotation();
     m.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
+    // Crédit replié par défaut (le bouton « i » le déplie).
+    m.once('load', () => container.current?.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'));
     map.current = m;
 
     const addArea = () => {
       if (m.getSource('area')) return;
       m.addSource('area', { type: 'geojson', data: areaGeoJson(areaRef.current) });
-      m.addLayer({ id: 'area-fill', type: 'fill', source: 'area', paint: { 'fill-color': '#2563eb', 'fill-opacity': 0.08 } });
+      m.addLayer({ id: 'area-fill', type: 'fill', source: 'area', paint: { 'fill-color': '#5e5ce6', 'fill-opacity': 0.06 } });
       m.addLayer({
         id: 'area-line',
         type: 'line',
         source: 'area',
-        paint: { 'line-color': '#2563eb', 'line-width': 1.5, 'line-opacity': 0.5, 'line-dasharray': [2, 2] },
+        paint: { 'line-color': '#5e5ce6', 'line-width': 1.5, 'line-opacity': 0.6 },
       });
     };
     const addDots = () => {
@@ -83,10 +88,11 @@ export function MapView({ model, me, selectedId, focus, onSelect, padding }: Map
         type: 'circle',
         source: 'dots',
         paint: {
-          'circle-radius': 6,
-          'circle-color': ['get', 'color'],
-          'circle-stroke-color': '#ffffff',
+          'circle-radius': 4,
+          'circle-color': prefersDark() ? '#e4e4e7' : '#111113',
+          'circle-stroke-color': prefersDark() ? '#1c1c1f' : '#ffffff',
           'circle-stroke-width': 2,
+          'circle-opacity': 0.85,
         },
       });
     };
@@ -113,31 +119,42 @@ export function MapView({ model, me, selectedId, focus, onSelect, padding }: Map
     };
   }, []);
 
-  // Zone de recherche + pins
-  useEffect(() => {
+  // Zone de recherche + pins. Les étiquettes de prix sont placées sans chevauchement
+  // (dans l'ordre du score), les autres stations deviennent de simples points.
+  const layoutRef = useRef<() => void>(() => {});
+  layoutRef.current = () => {
     const m = map.current;
     if (!m) return;
     areaRef.current = model?.area ?? null;
-    const src = m.getSource('area') as maplibregl.GeoJSONSource | undefined;
-    src?.setData(areaGeoJson(areaRef.current));
+    (m.getSource('area') as maplibregl.GeoJSONSource | undefined)?.setData(areaGeoJson(areaRef.current));
 
-    // Les pins arrivent triés par score : étiquettes pour les meilleurs, points pour le reste.
     const all = model?.pins ?? [];
-    const labelled = all.filter((p, i) => p.recommended || p.id === selectedRef.current || (i < MAX_LABELS && p.rank !== null));
+    const ordered = [
+      ...all.filter((p) => p.recommended || p.id === selectedRef.current),
+      ...all.filter((p) => !p.recommended && p.id !== selectedRef.current && p.rank !== null),
+    ];
+    const placed: { x: number; y: number }[] = [];
+    const labelled: typeof all = [];
+    for (const pin of ordered) {
+      if (labelled.length >= MAX_LABELS) break;
+      const pt = m.project([pin.lon, pin.lat]);
+      const forced = pin.recommended || pin.id === selectedRef.current;
+      if (!forced && placed.some((q) => Math.abs(q.x - pt.x) < LABEL_W && Math.abs(q.y - pt.y) < LABEL_H)) continue;
+      placed.push(pt);
+      labelled.push(pin);
+    }
     const labelledIds = new Set(labelled.map((p) => p.id));
     dotsRef.current = all.filter((p) => !labelledIds.has(p.id));
     (m.getSource('dots') as maplibregl.GeoJSONSource | undefined)?.setData(dotsGeoJson(dotsRef.current));
 
-    const next = labelledIds;
     for (const [id, { marker }] of markers.current) {
-      if (!next.has(id)) {
+      if (!labelledIds.has(id)) {
         marker.remove();
         markers.current.delete(id);
       }
     }
-    // Les moins chers sont dessinés en dernier (au-dessus).
-    const pins = [...labelled].sort((a, b) => (b.rank ?? 2) - (a.rank ?? 2) || Number(a.recommended) - Number(b.recommended));
-    for (const pin of pins) {
+    // Dessinés du moins bon au meilleur : le meilleur choix au premier plan.
+    for (const pin of [...labelled].reverse()) {
       let entry = markers.current.get(pin.id);
       if (!entry) {
         const el = document.createElement('div');
@@ -150,41 +167,48 @@ export function MapView({ model, me, selectedId, focus, onSelect, padding }: Map
         const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([pin.lon, pin.lat]).addTo(m);
         entry = { marker, el };
         markers.current.set(pin.id, entry);
-      } else {
-        // Réordonne dans le DOM pour respecter l'empilement
-        entry.el.parentElement?.appendChild(entry.el);
       }
+      entry.el.parentElement?.appendChild(entry.el);
       entry.el.textContent = pin.label;
-      entry.el.style.background = LEVEL_HEX[pin.level];
+      entry.el.style.setProperty('--dot', FRESHNESS_VAR[pin.freshness]);
       entry.el.dataset.recommended = String(pin.recommended);
-      entry.el.setAttribute('aria-label', `Station à ${pin.label} €`);
+      entry.el.dataset.selected = String(pin.id === selectedRef.current);
+      entry.el.setAttribute('aria-label', `${pin.recommended ? 'Meilleur choix, ' : ''}station à ${pin.label} €`);
     }
-    // La recommandation toujours au premier plan
-    const rec = model?.pins.find((p) => p.recommended);
-    if (rec) {
-      const el = markers.current.get(rec.id)?.el;
-      el?.parentElement?.appendChild(el);
-    }
+  };
+
+  useEffect(() => {
+    layoutRef.current();
   }, [model, selectedId]);
 
-  // Cadrage sur la zone de recherche à chaque nouveau résultat
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const relayout = () => layoutRef.current();
+    m.on('zoomend', relayout);
+    m.on('moveend', relayout);
+    return () => {
+      m.off('zoomend', relayout);
+      m.off('moveend', relayout);
+    };
+  }, []);
+
+  // Cadrage : sur la station ouverte, sinon sur la zone de recherche
   useEffect(() => {
     const m = map.current;
     if (!m || !model || model.area.length < 3) return;
     if (focusRef.current) {
-      m.easeTo({ center: [focusRef.current.lon, focusRef.current.lat], padding: paddingRef.current, duration: 400 });
+      const f = focusRef.current;
+      m.flyTo({ center: [f.lon, f.lat], zoom: Math.max(m.getZoom(), 14), padding: paddingRef.current, duration: 600 });
       return;
     }
     const b = new maplibregl.LngLatBounds();
     for (const [lon, lat] of model.area) b.extend([lon, lat]);
+    // flyTo({ padding }) laisse ce padding sur la carte ; fitBounds l'ajouterait au sien.
+    m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     m.fitBounds(b, { padding: paddingRef.current, duration: 700, maxZoom: 15 });
     // La hauteur de la feuille change quand son contenu arrive : on recadre avec le nouveau padding.
-  }, [model, padding.top, padding.bottom, padding.left, padding.right]);
-
-  // Sélection
-  useEffect(() => {
-    for (const [id, { el }] of markers.current) el.dataset.selected = String(id === selectedId);
-  }, [selectedId, model]);
+  }, [model, focus, padding.top, padding.bottom, padding.left, padding.right]);
 
   // Position de l'utilisateur
   useEffect(() => {
@@ -201,13 +225,6 @@ export function MapView({ model, me, selectedId, focus, onSelect, padding }: Map
     }
   }, [me, model]);
 
-  // Focus sur une station (fiche ouverte)
-  useEffect(() => {
-    const m = map.current;
-    if (!m || !focus) return;
-    m.flyTo({ center: [focus.lon, focus.lat], zoom: Math.max(m.getZoom(), 14), padding: paddingRef.current, duration: 600 });
-  }, [focus]);
-
   // MapLibre force `position: relative` sur son conteneur : on l'enveloppe.
   return (
     <div className="absolute inset-0">
@@ -221,7 +238,7 @@ function dotsGeoJson(pins: MapModel['pins']) {
     type: 'FeatureCollection' as const,
     features: pins.map((p) => ({
       type: 'Feature' as const,
-      properties: { id: p.id, color: LEVEL_HEX[p.level] },
+      properties: { id: p.id },
       geometry: { type: 'Point' as const, coordinates: [p.lon, p.lat] },
     })),
   };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { formatAge, formatDistance, formatGain, formatPrice, titleCase } from './format';
+import { formatAge, formatCentsDelta, formatDistance, formatGain, formatPrice, titleCase } from './format';
 import { navigationUrl } from './nav';
-import { dropOutlierPrices, isOpenAt, median, parisDayMinutes } from './quality';
+import { dropOutlierPrices, freshnessOf, isOpenAt, median, parisDayMinutes } from './quality';
 import { stationAt } from './test-utils';
 
 describe('quality', () => {
@@ -17,6 +17,10 @@ describe('quality', () => {
     expect(dropped).toBe(1);
     expect(stations[3]!.prices.gazole).toBeUndefined();
     expect(stations[0]!.prices.gazole?.price).toBe(1.8);
+  });
+
+  it('grades price freshness', () => {
+    expect([2, 12, 48, 100, null].map(freshnessOf)).toEqual(['fresh', 'recent', 'aging', 'stale', 'unknown']);
   });
 
   it('computes Paris local time', () => {
@@ -50,6 +54,10 @@ describe('format', () => {
     expect(formatAge(2.2)).toBe('il y a 2 h');
     expect(formatAge(0.2)).toBe('il y a 12 min');
     expect(formatAge(80)).toBe('il y a 3 j');
+    expect(formatCentsDelta(2.21, 2.25)).toBe('−4 c');
+    expect(formatCentsDelta(2.272, 2.25)).toBe('+2 c');
+    expect(formatCentsDelta(2.252, 2.25)).toBe('=');
+    expect(formatCentsDelta(null, 2.25)).toBeNull();
     expect(titleCase("SAINT-JEAN D'ANGELY")).toBe("Saint-Jean D'Angely");
   });
 

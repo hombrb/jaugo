@@ -11,8 +11,8 @@ toute décision d'architecture doit la rendre possible sans réécriture (voir [
 - **Mode « devant moi »** : cône de ±45° autour du cap (élargi à ±90° s'il y a moins de 3 stations ; stations à moins de 1 km toujours incluses). Le cap vient du GPS au-dessus de 15 km/h, lissé sur 5 positions ; à l'arrêt, le dernier cap fiable reste valable 5 minutes ; sinon, recherche en cercle.
 - **Score « vraie économie »** : `gain = V × (P_réf − P) − d_détour × C/100 × P`, avec V = 50 L, C = 6,5 L/100 km, P_réf = médiane des stations du cône, détour = vol d'oiseau × 1,3 (écart latéral au trajet si la station est devant).
 - **Autoroute** (≥ 90 km/h avec cap) : aires sur le trajet sans détour ; stations hors autoroute signalées si elles sont à moins de 3 km latéralement (en attendant les sorties réelles en V2), avec une pénalité de sortie.
-- Carte héro + 3 alternatives, liste triée (économie, prix, distance), carte MapLibre avec pins colorés, cône visible.
-- Couleurs : vert moins cher que la moyenne, orange dans la moyenne, rouge plus cher, gris pour un prix de plus de 72 h. Au-delà de 7 jours, un prix est exclu du score ; une station en rupture est exclue de la recommandation.
+- Interface sobre : pilule de contexte et filtres en chips, carte avec pins de prix neutres (le meilleur choix en violet, étiquettes sans chevauchement), feuille tirable avec le « Meilleur choix » puis la liste triée (économie, prix, distance).
+- La couleur ne sert qu'aux indicateurs : un point de fraîcheur du prix (vert ≤ 6 h, jaune ≤ 24 h, orange ≤ 72 h, gris au-delà) et l'écart au prix moyen en centimes (vert en dessous, rouge au-dessus). Au-delà de 7 jours, un prix est exclu du score ; une station en rupture est exclue de la recommandation.
 - Fiche station : tous les prix, horaires, services, automate 24/24, ruptures.
 - « Y aller » : deep links Waze, Google Maps et Plans (le choix est mémorisé).
 - Carburant (Gazole, SP95-E10, SP98, E85, GPLc), rayon (5, 10, 20 ou 50 km) et mode mémorisés sur l'appareil, sans compte.
