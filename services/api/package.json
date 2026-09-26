@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/dev.ts",
-    "dev:worker": "wrangler dev",
-    "deploy:worker": "wrangler deploy",
+    "dev:worker": "wrangler dev --config wrangler.toml",
+    "deploy:worker": "wrangler deploy --config wrangler.toml",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

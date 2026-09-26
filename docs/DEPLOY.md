@@ -9,14 +9,15 @@ Comptez environ 30 minutes la première fois.
 2. [Prérequis](#2-prérequis)
 3. [Stockage des données : bucket R2](#3-stockage-des-données--bucket-r2)
 4. [Ingestion : GitHub Actions](#4-ingestion--github-actions)
-5. [API : Cloudflare Worker](#5-api--cloudflare-worker)
-6. [Web app : Cloudflare Pages](#6-web-app--cloudflare-pages)
-7. [Domaine personnalisé](#7-domaine-personnalisé)
-8. [Vérifications finales](#8-vérifications-finales)
-9. [Mises à jour et exploitation](#9-mises-à-jour-et-exploitation)
-10. [Dépannage](#10-dépannage)
-11. [Coûts et limites](#11-coûts-et-limites)
-12. [Avant l'ouverture publique](#12-avant-louverture-publique)
+5. [Site et API en un seul Worker (voie la plus simple)](#5-site-et-api-en-un-seul-worker-voie-la-plus-simple)
+6. [API seule : Cloudflare Worker](#6-api-seule--cloudflare-worker)
+7. [Web app seule : Cloudflare Pages](#7-web-app-seule--cloudflare-pages)
+8. [Domaine personnalisé](#8-domaine-personnalisé)
+9. [Vérifications finales](#9-vérifications-finales)
+10. [Mises à jour et exploitation](#10-mises-à-jour-et-exploitation)
+11. [Dépannage](#11-dépannage)
+12. [Coûts et limites](#12-coûts-et-limites)
+13. [Avant l'ouverture publique](#13-avant-louverture-publique)
 
 ---
 
@@ -152,19 +153,72 @@ R2_ACCOUNT_ID=… R2_ACCESS_KEY_ID=… R2_SECRET_ACCESS_KEY=… R2_BUCKET=jaugo-
 
 ---
 
-## 5. API : Cloudflare Worker
+## 5. Site et API en un seul Worker (voie la plus simple)
 
-### 5.1 Configurer
+Le fichier `wrangler.jsonc` à la racine du dépôt déploie **un seul Worker `jaugo`**. Il sert à la fois la web app
+statique (`apps/web/out`) et l'API `/v1/*`, sur la même origine : pas de CORS, pas de `NEXT_PUBLIC_API_URL` à régler.
+Cette voie remplace les étapes 6 à 8. Gardez-les si vous préférez séparer le site (Pages) et l'API (Worker `jaugo-api`).
+
+### 5.1 Connecter le dépôt
+
+Tableau de bord Cloudflare : **Workers & Pages → Create → Workers → Import a repository** → le dépôt `jaugo`.
+
+| Réglage | Valeur |
+| --- | --- |
+| Project name | `jaugo`, identique au champ `name` de `wrangler.jsonc` |
+| Root directory | *(vide, racine du dépôt)* |
+| Build command | *(vide possible : `wrangler.jsonc` lance `pnpm run build` via `build.command`)* |
+| Deploy command | `npx wrangler deploy` |
+| Variable de build | `NODE_VERSION` = `22` |
+
+Si vous donnez un autre nom au projet, changez `name` dans `wrangler.jsonc` : Workers Builds refuse de déployer
+quand les deux noms diffèrent.
+
+Le bucket `jaugo-data` doit exister avant le premier déploiement (étape 3.1), sinon le binding R2 échoue.
+
+### 5.2 Vérifier
+
+Chaque push sur la branche de production redéploie le Worker. Une fois le déploiement terminé :
+
+```bash
+SITE=https://jaugo.<sous-domaine>.workers.dev
+curl -s "$SITE/v1/health"       # {"ok":true,"stations":…}
+curl -sI "$SITE/" | head -1     # HTTP/2 200
+```
+
+Pour un domaine personnalisé : Worker `jaugo` → **Settings → Domains & Routes → Add → Custom domain**.
+
+### 5.3 Erreur « application detection logic has been run in the root of a workspace »
+
+Wrangler ne trouve pas de configuration à la racine. C'est le cas sur une version du dépôt antérieure à l'ajout de
+`wrangler.jsonc` : vérifiez que la branche déployée le contient. Pour déployer l'API seule à la place, réglez
+**Root directory** sur `services/api` et **Deploy command** sur `pnpm exec wrangler deploy --config wrangler.toml` (sans `--config`, Wrangler remonte au `wrangler.jsonc` racine).
+
+### 5.4 Erreur « The directory specified by the "assets.directory" field … does not exist »
+
+`apps/web/out` n'a pas été généré avant le déploiement. Le champ `build.command` de `wrangler.jsonc` lance le
+build du site avant chaque `wrangler deploy` / `wrangler versions upload` : vérifiez que la branche déployée le contient.
+
+### 5.5 Erreur « Your Wrangler configuration is missing a `previews` block »
+
+Les branches autres que la production sont déployées en *Preview* par `npx wrangler preview`, qui exige un bloc
+`previews` dans `wrangler.jsonc`. Il est présent : les previews lisent le bucket `jaugo-data` (le Worker n'y écrit jamais).
+
+---
+
+## 6. API seule : Cloudflare Worker
+
+### 6.1 Configurer
 
 Dans `services/api/wrangler.toml`, `ALLOWED_ORIGINS` liste les origines autorisées à appeler l'API (CORS).
-Gardez `"*"` pour le premier déploiement, puis restreignez-la à l'étape 7 :
+Gardez `"*"` pour le premier déploiement, puis restreignez-la à l’étape 8 :
 
 ```toml
 [vars]
 ALLOWED_ORIGINS = "https://jaugo.app,https://jaugo.pages.dev"
 ```
 
-### 5.2 Déployer
+### 6.2 Déployer
 
 ```bash
 cd services/api
@@ -176,7 +230,7 @@ pnpm run deploy:worker
 
 Wrangler affiche l'URL publique, par exemple `https://jaugo-api.<sous-domaine>.workers.dev`.
 
-### 5.3 Tester
+### 6.3 Tester
 
 ```bash
 API=https://jaugo-api.<sous-domaine>.workers.dev
@@ -189,7 +243,7 @@ encore vide : relancez l'étape 4.2.
 
 ---
 
-## 6. Web app : Cloudflare Pages
+## 7. Web app seule : Cloudflare Pages
 
 L'URL de l'API est **intégrée au moment du build** (`NEXT_PUBLIC_API_URL`). Si elle change, il faut rebuilder.
 
@@ -240,7 +294,7 @@ Au premier envoi, Wrangler propose de créer le projet `jaugo`. Le site est ensu
 
 ---
 
-## 7. Domaine personnalisé
+## 8. Domaine personnalisé
 
 1. Ajoutez le domaine (par exemple `jaugo.app`) à Cloudflare : **Websites → Add a site**, puis changez les
    serveurs DNS chez le registrar.
@@ -255,7 +309,7 @@ Cloudflare.
 
 ---
 
-## 8. Vérifications finales
+## 9. Vérifications finales
 
 - [ ] `curl https://api.jaugo.app/v1/health` renvoie `"ok":true` et une date `sourceUpdatedAt` de moins d'une heure.
 - [ ] Le site s'ouvre, demande la localisation et affiche le « Meilleur choix » en moins de 2 secondes.
@@ -269,7 +323,7 @@ Cloudflare.
 
 ---
 
-## 9. Mises à jour et exploitation
+## 10. Mises à jour et exploitation
 
 | Action | Commande ou geste |
 | --- | --- |
@@ -286,10 +340,11 @@ sous `v2/` et déployez le Worker correspondant : l'ancienne version continue de
 
 ---
 
-## 10. Dépannage
+## 11. Dépannage
 
 | Symptôme | Cause probable | Correction |
 | --- | --- | --- |
+| Workers Builds : « application detection logic has been run in the root of a workspace » | La branche déployée n'a pas de `wrangler.jsonc` à la racine | Déployer une branche qui le contient (voir 5.3) |
 | `/v1/health` répond `503` | Aucun manifeste dans R2 | Lancer le workflow d'ingestion (4.2) et vérifier le nom du bucket |
 | Le workflow échoue avec `R2 PUT … HTTP 403` | Token sans écriture, ou limité à un autre bucket | Recréer le token en *Object Read & Write* sur `jaugo-data` |
 | Le workflow échoue avec `Variables manquantes` | Secret absent ou mal nommé | Vérifier les quatre secrets `R2_*` (4.1) |
@@ -303,7 +358,7 @@ sous `v2/` et déployez le Worker correspondant : l'ancienne version continue de
 
 ---
 
-## 11. Coûts et limites
+## 12. Coûts et limites
 
 Ordres de grandeur à revérifier sur les pages tarifs de Cloudflare et GitHub :
 
@@ -322,7 +377,7 @@ Seul coût à prévoir : le nom de domaine.
 
 ---
 
-## 12. Avant l'ouverture publique
+## 13. Avant l'ouverture publique
 
 - [ ] Vérifier la disponibilité du nom : domaine, stores et marque à l'INPI (classes 9 et 39).
 - [ ] Restreindre `ALLOWED_ORIGINS` au domaine final.
