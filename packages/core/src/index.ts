@@ -10,3 +10,4 @@ export * from './map-model';
 export * from './adapters';
 export * from './tiles';
 export * from './tile-codec';
+export * from './history';

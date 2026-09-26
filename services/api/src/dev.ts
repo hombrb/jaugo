@@ -5,7 +5,7 @@
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { DATA_PATHS, type TileManifest } from '@jaugo/core';
-import { buildTileSet, fsStore, ingest, publishTileSet } from '@jaugo/ingest';
+import { buildTileSet, fsStore, ingest, publishTileSet, recordDailyHistory } from '@jaugo/ingest';
 import { createApiHandler } from './handler';
 import { tiledRepository } from './repository';
 
@@ -18,6 +18,7 @@ async function refresh() {
   try {
     const { snapshot } = await ingest({ log: (m) => console.log(`[ingest] ${m}`) });
     await publishTileSet(buildTileSet(snapshot), store, { log: (m) => console.log(`[ingest] ${m}`) });
+    await recordDailyHistory(snapshot, store, { log: (m) => console.log(`[ingest] ${m}`) });
   } catch (e) {
     console.error('[ingest]', e instanceof Error ? e.message : e);
   }

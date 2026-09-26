@@ -1,6 +1,9 @@
 import {
   DATA_PATHS,
   decodeStation,
+  HISTORY_PATHS,
+  type HistoryFile,
+  type StationHistory,
   type TileRow,
   StationSearch,
   tileKeysForRadius,
@@ -18,6 +21,8 @@ export interface StationRepository {
   /** Stations candidates autour d'un point (à filtrer ensuite par distance exacte). */
   near(center: LatLon, radiusKm: number): Promise<Station[] | null>;
   byId(id: string): Promise<Station | null>;
+  /** Historique de la station pour chaque année demandée (dans l'ordre), null si la station est inconnue. */
+  history(id: string, years: number[]): Promise<StationHistory[] | null>;
 }
 
 /** Lecture seule d'un stockage objet (R2 binding, système de fichiers, mémoire). */
@@ -54,6 +59,9 @@ export function snapshotRepository(load: () => Promise<Snapshot | null>): Statio
     },
     async byId(id) {
       return (await get())?.search.get(id) ?? null;
+    },
+    async history(id, years) {
+      return (await get())?.search.get(id) ? years.map(() => ({})) : null;
     },
   };
 }
@@ -115,6 +123,14 @@ export function tiledRepository(store: BlobReader, opts: TiledOptions = {}): Sta
     return entry;
   }
 
+  async function tileOf(m: TileManifest, id: string): Promise<string | undefined> {
+    if (index?.hash !== m.indexHash) {
+      const raw = await store.get(DATA_PATHS.index);
+      index = { hash: m.indexHash, map: raw ? (JSON.parse(raw) as Record<string, string>) : {} };
+    }
+    return index.map[id];
+  }
+
   const decodeAt = (t: { rows: TileRow[]; decoded: (Station | undefined)[] }, i: number) =>
     (t.decoded[i] ??= decodeStation(t.rows[i]!));
 
@@ -146,11 +162,7 @@ export function tiledRepository(store: BlobReader, opts: TiledOptions = {}): Sta
     async byId(id) {
       const m = await getManifest();
       if (!m) return null;
-      if (index?.hash !== m.indexHash) {
-        const raw = await store.get(DATA_PATHS.index);
-        index = { hash: m.indexHash, map: raw ? (JSON.parse(raw) as Record<string, string>) : {} };
-      }
-      const key = index.map[id];
+      const key = await tileOf(m, id);
       if (!key) return null;
       const [tile, servicesRaw] = await Promise.all([
         getTile(m, key),
@@ -160,6 +172,14 @@ export function tiledRepository(store: BlobReader, opts: TiledOptions = {}): Sta
       if (!tile || i < 0) return null;
       const services = servicesRaw ? ((JSON.parse(servicesRaw) as Record<string, string[]>)[id] ?? []) : [];
       return { ...decodeAt(tile, i), services };
+    },
+    async history(id, years) {
+      const m = await getManifest();
+      if (!m) return null;
+      const key = await tileOf(m, id);
+      if (!key) return null;
+      const files = await Promise.all(years.map((y) => store.get(HISTORY_PATHS.file(y, key))));
+      return files.map((raw) => (raw ? ((JSON.parse(raw) as HistoryFile)[id] ?? {}) : {}));
     },
   };
 }
