@@ -11,3 +11,4 @@ export * from './adapters';
 export * from './tiles';
 export * from './tile-codec';
 export * from './history';
+export * from './places';

@@ -1,5 +1,5 @@
 import { destination, type Snapshot, type Station } from '@jaugo/core';
-import type { SearchResponse, StationHistoryResponse, StationResponse } from '@jaugo/api';
+import type { PlacesResponse, SearchResponse, StationHistoryResponse, StationResponse } from '@jaugo/api';
 import { describe, expect, it } from 'vitest';
 import { buildTileSet, memoryStore, recordDailyHistory } from '@jaugo/ingest';
 import { createApiHandler, parseSearchQuery } from './handler';
@@ -52,6 +52,12 @@ describe('API handler', () => {
     expect((await get('/v1/stations/999')).status).toBe(404);
   });
 
+  it('finds a town by name', async () => {
+    const body = (await (await get('/v1/places?q=pari')).json()) as PlacesResponse;
+    expect(body.places).toMatchObject([{ name: 'Paris', postcodes: ['75001'], stations: 4 }]);
+    expect((await get('/v1/places?q=p')).status).toBe(400);
+  });
+
   it('validates input', async () => {
     expect((await get('/v1/search?lat=abc&lon=2')).status).toBe(400);
     expect((await get('/v1/search?lat=48&lon=2&fuel=kerosene')).status).toBe(400);
@@ -82,6 +88,11 @@ describe('tiledRepository', () => {
     expect(a.result.stations.map((s) => s.id)).toEqual(b.result.stations.map((s) => s.id));
     const health = await (await tiled(new Request('https://api.test/v1/health'))).json();
     expect(health).toMatchObject({ ok: true, stations: 4 });
+  });
+
+  it('serves the town index', async () => {
+    const repo = tiledRepository(memoryStore(files()));
+    expect((await repo.places())?.search('paris').map((p) => p.name)).toEqual(['Paris']);
   });
 
   it('merges services back into station details', async () => {

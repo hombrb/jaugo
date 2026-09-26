@@ -1,5 +1,5 @@
 import { historyWindow, isFuelId, parisDay, roundCoord, searchStations, type SearchMode } from '@jaugo/core';
-import { HISTORY_MAX_DAYS, type ErrorResponse, type SearchQuery, type SearchResponse, type StationHistoryResponse, type StationResponse } from '@jaugo/api';
+import { HISTORY_MAX_DAYS, type ErrorResponse, type PlacesResponse, type SearchQuery, type SearchResponse, type StationHistoryResponse, type StationResponse } from '@jaugo/api';
 import type { StationRepository } from './repository';
 
 export interface HandlerOptions {
@@ -54,6 +54,15 @@ export function createApiHandler(options: HandlerOptions): Handler {
         });
         const body: SearchResponse = { meta, query: q, result };
         return json(body, 200, { ...cors, 'cache-control': 'public, max-age=60' });
+      }
+
+      if (path === '/v1/places') {
+        const q = (url.searchParams.get('q') ?? '').trim();
+        if (q.length < 2 || q.length > 64) return error(400, 'bad_request', 'Recherche de 2 à 64 caractères', cors);
+        const index = await repo.places();
+        if (!index) return error(503, 'unavailable', 'Données indisponibles, réessayez dans un instant', cors);
+        const body: PlacesResponse = { places: index.search(q) };
+        return json(body, 200, { ...cors, 'cache-control': 'public, max-age=86400' });
       }
 
       const m = /^\/v1\/stations\/([\w-]{1,32})$/.exec(path);

@@ -1,4 +1,4 @@
-import { DATA_PATHS, type TileManifest } from '@jaugo/core';
+import { DATA_PATHS, PLACES_PATH, type TileManifest } from '@jaugo/core';
 import type { BlobStore } from './blob-store';
 import type { TileSet } from './tileset';
 
@@ -33,6 +33,7 @@ export async function publishTileSet(
     if (previous?.services?.[tile] !== hash) keys.push(DATA_PATHS.services(tile));
   }
   if (previous?.indexHash !== set.manifest.indexHash) keys.push(DATA_PATHS.index);
+  if (set.manifest.placesHash && previous?.placesHash !== set.manifest.placesHash) keys.push(PLACES_PATH);
 
   const queue = [...keys];
   const worker = async () => {

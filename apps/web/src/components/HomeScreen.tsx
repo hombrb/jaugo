@@ -26,6 +26,7 @@ import { FilterSheet } from './FilterSheet';
 import { HeroCard } from './HeroCard';
 import { MapView } from './MapView';
 import { NavPicker } from './NavPicker';
+import { PlaceSheet } from './PlaceSheet';
 import { Sheet, type SheetSnap } from './Sheet';
 import { StationDetail } from './StationDetail';
 import { StationRow } from './StationRow';
@@ -38,17 +39,19 @@ const SORT_LABELS: Record<SortKey, string> = { score: 'économie', price: 'prix'
  */
 export function HomeScreen() {
   const { prefs, update, ready } = usePreferences();
-  const loc = useLocation(true);
+  const place = prefs.place;
+  // Avec une ville choisie, on ne suit pas la position (et on ne la redemande pas).
+  const loc = useLocation(ready && !place);
   const now = useNow(30_000);
-  const headingForSearch = prefs.mode === 'ahead' ? loc.heading.heading : null;
+  const headingForSearch = !place && prefs.mode === 'ahead' ? loc.heading.heading : null;
   const search = useSearch(
     {
-      position: loc.position,
+      position: place ?? loc.position,
       heading: headingForSearch,
-      speedKmh: loc.heading.speedKmh,
+      speedKmh: place ? 0 : loc.heading.speedKmh,
       fuel: prefs.fuel,
       radiusKm: prefs.radiusKm,
-      mode: prefs.mode,
+      mode: place ? 'around' : prefs.mode,
     },
     ready,
   );
@@ -56,13 +59,14 @@ export function HomeScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>('score');
   const [snap, setSnap] = useState<SheetSnap>('peek');
-  const [filter, setFilter] = useState<FilterKey | 'sort' | null>(null);
+  const [filter, setFilter] = useState<FilterKey | 'sort' | 'place' | null>(null);
   const [navFor, setNavFor] = useState<LatLon | null>(null);
   const [wide, setWide] = useState(false);
   const [peekHeight, setPeekHeight] = useState(360);
   const peekRef = useRef<HTMLDivElement>(null);
 
-  const result = search.data?.result ?? null;
+  // Position refusée sans ville choisie : on n'affiche pas d'anciens résultats sous « Autour de moi ».
+  const result = !place && loc.error ? null : (search.data?.result ?? null);
   const reference = result?.referencePrice ?? null;
   const detail = useStation(selectedId);
   const history = useStationHistory(selectedId);
@@ -132,15 +136,22 @@ export function HomeScreen() {
   );
 
   const sourceAge = search.data ? ageHoursSince(search.data.meta.sourceUpdatedAt, new Date(now)) : null;
-  const title =
-    prefs.mode === 'ahead' && headingForSearch !== null ? `Direction ${cardinalFr(headingForSearch)}` : 'Autour de moi';
-  const subtitle = !loc.position
-    ? 'Localisation…'
-    : search.offline && search.fetchedAt
-      ? `Hors ligne · résultats ${formatAge((now - search.fetchedAt) / 3_600_000)}`
-      : sourceAge !== null
-        ? `Prix officiels · mis à jour ${formatAge(sourceAge)}`
-        : 'Recherche des stations…';
+  const title = place
+    ? place.name
+    : loc.error
+      ? 'Position indisponible'
+      : prefs.mode === 'ahead' && headingForSearch !== null
+        ? `Direction ${cardinalFr(headingForSearch)}`
+        : 'Autour de moi';
+  const subtitle = !place && loc.error
+    ? 'Touchez pour choisir une ville'
+    : !place && !loc.position
+      ? 'Localisation…'
+      : search.offline && search.fetchedAt
+        ? `Hors ligne · résultats ${formatAge((now - search.fetchedAt) / 3_600_000)}`
+        : sourceAge !== null
+          ? `Prix officiels · mis à jour ${formatAge(sourceAge)}`
+          : 'Recherche des stations…';
 
   const padding = wide ? { top: 40, bottom: 40, left: 440, right: 40 } : { top: 40, bottom: peekHeight + 16, left: 24, right: 24 };
   const nextRadius = RADII_KM.find((r) => r > prefs.radiusKm);
@@ -166,7 +177,13 @@ export function HomeScreen() {
   } else if (!result) {
     body = (
       <div ref={peekRef}>
-        <StatusView locError={loc.error} locating={!loc.position} error={search.loading ? null : search.error} onRetry={search.retry} />
+        <StatusView
+          locError={place ? null : loc.error}
+          locating={!place && !loc.position}
+          error={search.loading ? null : search.error}
+          onRetry={search.retry}
+          onSearchPlace={() => setFilter('place')}
+        />
       </div>
     );
   } else {
@@ -228,16 +245,18 @@ export function HomeScreen() {
         title={title}
         subtitle={subtitle}
         heading={headingForSearch}
+        manual={place !== null}
         fuel={prefs.fuel}
         radiusKm={prefs.radiusKm}
         mode={prefs.mode}
         onFilter={setFilter}
+        onSearch={() => setFilter('place')}
       />
 
       <div className="relative flex-1 overflow-hidden">
         <MapView
           model={mapModel}
-          me={loc.position}
+          me={place ? null : loc.position}
           selectedId={selectedId}
           focus={selectedId ? (selectedRanked ?? detail.data?.station ?? null) : null}
           onSelect={openStation}
@@ -309,6 +328,17 @@ export function HomeScreen() {
         }}
         onClose={() => setFilter(null)}
       />
+      <PlaceSheet
+        open={filter === 'place'}
+        current={place}
+        onPick={(p) => {
+          haptics.tap();
+          update({ place: p });
+          setFilter(null);
+          setSelectedId(null);
+        }}
+        onClose={() => setFilter(null)}
+      />
       <NavPicker
         open={navFor !== null}
         current={prefs.navApp}
@@ -328,25 +358,30 @@ function StatusView({
   locating,
   error,
   onRetry,
+  onSearchPlace,
 }: {
   locError: string | null;
   locating: boolean;
   error: string | null;
   onRetry: () => void;
+  onSearchPlace: () => void;
 }) {
   if (locError) {
     const msg =
       locError === 'denied'
-        ? 'Autorisez la localisation pour voir la meilleure station devant vous. La position est arrondie à ~100 m et n’est jamais conservée.'
+        ? 'Autorisez la localisation pour voir la meilleure station devant vous, ou cherchez une ville. La position est arrondie à ~100 m et n’est jamais conservée.'
         : locError === 'unsupported'
           ? 'Votre navigateur ne permet pas la géolocalisation.'
           : 'Position introuvable pour l’instant. Vérifiez que le GPS est activé.';
     return (
       <div className="py-2">
-        <p className="text-[17px] font-semibold">Localisation nécessaire</p>
+        <p className="text-[17px] font-semibold">Position indisponible</p>
         <p className="mt-1 text-[15px] text-ink-2">{msg}</p>
-        <button type="button" onClick={() => window.location.reload()} className="mt-4 min-h-[56px] w-full rounded-full bg-accent text-[17px] font-semibold text-accent-ink">
-          Réessayer
+        <button type="button" onClick={onSearchPlace} className="mt-4 min-h-[56px] w-full rounded-full bg-accent text-[17px] font-semibold text-accent-ink">
+          Rechercher une ville
+        </button>
+        <button type="button" onClick={() => window.location.reload()} className="mt-2 min-h-[52px] w-full rounded-full border border-line text-[16px] font-medium text-ink active:bg-surface-2">
+          Réessayer la localisation
         </button>
       </div>
     );

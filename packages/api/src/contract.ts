@@ -1,5 +1,5 @@
 /** Contrat HTTP de l'API Jaugo, partagé par le serveur, le web et le futur client Expo. */
-import type { DataSource, EpochDay, FuelId, SearchMode, SearchResult, Station, StationHistory } from '@jaugo/core';
+import type { DataSource, EpochDay, FuelId, Place, SearchMode, SearchResult, Station, StationHistory } from '@jaugo/core';
 
 export const API_VERSION = 'v1';
 
@@ -43,6 +43,11 @@ export interface StationHistoryResponse {
   to: EpochDay;
   /** Courbes en escalier par carburant (voir core/history.ts), vides tant qu'aucun relevé n'existe. */
   series: StationHistory;
+}
+
+export interface PlacesResponse {
+  /** Villes ayant au moins une station, les plus pertinentes d'abord. */
+  places: Place[];
 }
 
 export interface ErrorResponse {

@@ -1,5 +1,16 @@
 import { createHash } from 'node:crypto';
-import { DATA_PATHS, encodeStation, TILE_SIZE_DEG, tileKey, type Snapshot, type Station, type TileManifest } from '@jaugo/core';
+import {
+  buildPlaces,
+  DATA_PATHS,
+  encodePlace,
+  encodeStation,
+  PLACES_PATH,
+  TILE_SIZE_DEG,
+  tileKey,
+  type Snapshot,
+  type Station,
+  type TileManifest,
+} from '@jaugo/core';
 
 export interface TileSet {
   manifest: TileManifest;
@@ -42,6 +53,8 @@ export function buildTileSet(snapshot: Snapshot, size = TILE_SIZE_DEG): TileSet 
   }
   const indexJson = JSON.stringify(index);
   files.set(DATA_PATHS.index, indexJson);
+  const placesJson = JSON.stringify(buildPlaces(snapshot.stations).map(encodePlace));
+  files.set(PLACES_PATH, placesJson);
 
   const manifest: TileManifest = {
     version: 1,
@@ -53,6 +66,7 @@ export function buildTileSet(snapshot: Snapshot, size = TILE_SIZE_DEG): TileSet 
     tiles,
     services,
     indexHash: hash(indexJson),
+    placesHash: hash(placesJson),
   };
   files.set(DATA_PATHS.manifest, JSON.stringify(manifest));
   return { manifest, files };

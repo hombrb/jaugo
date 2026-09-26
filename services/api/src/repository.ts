@@ -1,7 +1,12 @@
 import {
   DATA_PATHS,
   decodeStation,
+  decodePlace,
   HISTORY_PATHS,
+  PLACES_PATH,
+  PlaceSearch,
+  buildPlaces,
+  type PlaceRow,
   type HistoryFile,
   type StationHistory,
   type TileRow,
@@ -23,6 +28,8 @@ export interface StationRepository {
   byId(id: string): Promise<Station | null>;
   /** Historique de la station pour chaque année demandée (dans l'ordre), null si la station est inconnue. */
   history(id: string, years: number[]): Promise<StationHistory[] | null>;
+  /** Index des villes, null si aucune donnée. */
+  places(): Promise<PlaceSearch | null>;
 }
 
 /** Lecture seule d'un stockage objet (R2 binding, système de fichiers, mémoire). */
@@ -39,7 +46,7 @@ const metaOf = (m: { source: DataMeta['source']; sourceUpdatedAt: string; genera
 
 /** Snapshot complet en mémoire (tests, outils). */
 export function snapshotRepository(load: () => Promise<Snapshot | null>): StationRepository {
-  let indexed: { key: string; search: StationSearch; snapshot: Snapshot } | null = null;
+  let indexed: { key: string; search: StationSearch; snapshot: Snapshot; places?: PlaceSearch } | null = null;
   const get = async () => {
     const snapshot = await load();
     if (!snapshot) return null;
@@ -62,6 +69,11 @@ export function snapshotRepository(load: () => Promise<Snapshot | null>): Statio
     },
     async history(id, years) {
       return (await get())?.search.get(id) ? years.map(() => ({})) : null;
+    },
+    async places() {
+      const ctx = await get();
+      if (!ctx) return null;
+      return (ctx.places ??= new PlaceSearch(buildPlaces(ctx.snapshot.stations)));
     },
   };
 }
@@ -89,6 +101,7 @@ export function tiledRepository(store: BlobReader, opts: TiledOptions = {}): Sta
   /** Lignes parsées + stations décodées à la demande (seules celles proches d'une recherche). */
   const tiles = new Map<string, { hash: string; rows: TileRow[]; decoded: (Station | undefined)[] }>();
   let index: { hash: string; map: Record<string, string> } | null = null;
+  let places: { hash: string; search: PlaceSearch } | null = null;
 
   async function getManifest(): Promise<TileManifest | null> {
     if (manifest && clock() - checkedAt < ttl) return manifest;
@@ -172,6 +185,15 @@ export function tiledRepository(store: BlobReader, opts: TiledOptions = {}): Sta
       if (!tile || i < 0) return null;
       const services = servicesRaw ? ((JSON.parse(servicesRaw) as Record<string, string[]>)[id] ?? []) : [];
       return { ...decodeAt(tile, i), services };
+    },
+    async places() {
+      const m = await getManifest();
+      if (!m?.placesHash) return null;
+      if (places?.hash !== m.placesHash) {
+        const raw = await store.get(PLACES_PATH);
+        places = { hash: m.placesHash, search: new PlaceSearch(raw ? (JSON.parse(raw) as PlaceRow[]).map(decodePlace) : []) };
+      }
+      return places.search;
     },
     async history(id, years) {
       const m = await getManifest();

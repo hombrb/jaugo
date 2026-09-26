@@ -45,7 +45,7 @@ describe('publishTileSet', () => {
   it('only rewrites changed tiles and writes the manifest last', async () => {
     const store = memoryStore();
     const first = await publishTileSet(buildTileSet(snapshot([1.8, 1.9, 2.0])), store);
-    expect(first.uploaded).toBe(3 + 1 + 1 + 1); // 3 tuiles, 1 fichier de services, index, manifeste
+    expect(first.uploaded).toBe(3 + 1 + 1 + 1 + 1); // 3 tuiles, 1 fichier de services, index, villes, manifeste
     expect(store.puts.at(-1)).toBe(DATA_PATHS.manifest);
 
     store.puts.length = 0;

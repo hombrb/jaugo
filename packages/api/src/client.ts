@@ -1,5 +1,5 @@
 import { roundCoord } from '@jaugo/core';
-import type { ErrorResponse, SearchQuery, SearchResponse, StationHistoryResponse, StationResponse } from './contract';
+import type { ErrorResponse, PlacesResponse, SearchQuery, SearchResponse, StationHistoryResponse, StationResponse } from './contract';
 
 export class JaugoApiError extends Error {
   constructor(
@@ -21,6 +21,7 @@ export interface JaugoClient {
   search(query: SearchQuery, init?: { signal?: AbortSignal }): Promise<SearchResponse>;
   station(id: string, init?: { signal?: AbortSignal }): Promise<StationResponse>;
   stationHistory(id: string, init?: { signal?: AbortSignal }): Promise<StationHistoryResponse>;
+  places(query: string, init?: { signal?: AbortSignal }): Promise<PlacesResponse>;
 }
 
 /**
@@ -61,6 +62,7 @@ export function createJaugoClient(options: JaugoClientOptions): JaugoClient {
   return {
     search: (query, init) => get<SearchResponse>(`/v1/search?${searchParams(query)}`, init?.signal),
     station: (id, init) => get<StationResponse>(`/v1/stations/${encodeURIComponent(id)}`, init?.signal),
+    places: (query, init) => get<PlacesResponse>(`/v1/places?${new URLSearchParams({ q: query.trim() })}`, init?.signal),
     stationHistory: (id, init) => get<StationHistoryResponse>(`/v1/stations/${encodeURIComponent(id)}/history`, init?.signal),
   };
 }

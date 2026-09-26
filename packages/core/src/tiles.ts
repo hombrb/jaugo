@@ -20,6 +20,8 @@ export interface TileManifest {
   services: Record<string, string>;
   /** Empreinte de l'index id → tuile. */
   indexHash: string;
+  /** Empreinte du fichier des villes (voir places.ts). */
+  placesHash?: string;
 }
 
 export const DATA_PATHS = {

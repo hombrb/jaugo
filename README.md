@@ -60,6 +60,7 @@ pnpm --filter @jaugo/ingest snapshot   # snapshot complet dans .data/snapshot.js
 | `GET /v1/search?lat&lon&fuel&radius&heading&mode&speed` | Stations classées + recommandation. `mode` = `ahead` (défaut) ou `around`. |
 | `GET /v1/stations/:id` | Fiche complète d'une station |
 | `GET /v1/stations/:id/history` | Historique des prix (un relevé par jour, 365 derniers jours) |
+| `GET /v1/places?q=` | Villes ayant une station (nom ou code postal), pour qui ne partage pas sa position |
 | `GET /v1/health` | État du snapshot |
 
 La position est arrondie à ~100 m par le client **et** par le serveur, puis n'est jamais journalisée ni stockée.

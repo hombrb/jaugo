@@ -1,5 +1,5 @@
 'use client';
-import { DEFAULT_RADIUS_KM, type FuelId, type NavApp, type RadiusKm, type SearchMode } from '@jaugo/core';
+import { DEFAULT_RADIUS_KM, type FuelId, type NavApp, type Place, type RadiusKm, type SearchMode } from '@jaugo/core';
 import { useCallback, useEffect, useState } from 'react';
 import { storage } from '@/adapters';
 
@@ -8,9 +8,11 @@ export interface Preferences {
   radiusKm: RadiusKm;
   mode: SearchMode;
   navApp: NavApp | null;
+  /** Ville choisie à la place de la position de l'appareil. */
+  place: Place | null;
 }
 
-const DEFAULTS: Preferences = { fuel: 'gazole', radiusKm: DEFAULT_RADIUS_KM, mode: 'ahead', navApp: null };
+const DEFAULTS: Preferences = { fuel: 'gazole', radiusKm: DEFAULT_RADIUS_KM, mode: 'ahead', navApp: null, place: null };
 const KEY = 'prefs:v1';
 
 /** Préférences mémorisées sur l'appareil, sans compte. */
