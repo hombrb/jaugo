@@ -83,21 +83,29 @@ export function useSearch(input: SearchInput, enabled = true): SearchState & { r
     last.current = { key, pos: position, heading, at: now };
 
     const ctrl = new AbortController();
+    let settled = false;
     setState((s) => ({ ...s, loading: true, error: null }));
     api
       .search({ lat: position.lat, lon: position.lon, fuel, radiusKm, heading, mode, speedKmh }, { signal: ctrl.signal })
       .then((response) => {
+        settled = true;
         const fetchedAt = Date.now();
         storage.set<CachedSearch>(CACHE_KEY, { response, origin: position, fetchedAt });
         setState({ data: response, origin: position, loading: false, error: null, offline: false, fetchedAt });
       })
       .catch((e: unknown) => {
         if (ctrl.signal.aborted) return;
+        settled = true;
         last.current = null; // permet de réessayer au prochain changement
         const message = e instanceof Error ? e.message : 'Erreur réseau';
         setState((s) => ({ ...s, loading: false, error: message, offline: Boolean(s.data) }));
       });
-    return () => ctrl.abort();
+    return () => {
+      ctrl.abort();
+      // Requête annulée avant sa réponse (ex. rafale de positions juste après l'autorisation) :
+      // elle ne compte pas comme faite, sinon le seuil de 500 m bloquerait la suivante.
+      if (!settled) last.current = prev;
+    };
   }, [enabled, position, heading, speedKmh, fuel, radiusKm, mode, key, nonce]);
 
   const retry = () => {

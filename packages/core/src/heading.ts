@@ -28,6 +28,10 @@ export const MOVING_SPEED_KMH = 15;
 export const DRIVING_LOCK_SPEED_KMH = 10;
 export const LAST_HEADING_TTL_MS = 5 * 60 * 1000;
 const WINDOW = 5;
+/** Intervalle minimal entre deux positions pour en déduire une vitesse. */
+const MIN_SPEED_SAMPLE_MS = 1000;
+/** Vitesse plafond (km/h), sous la limite acceptée par l'API. */
+export const MAX_SPEED_KMH = 250;
 
 /**
  * Détecte le cap de déplacement (brief § « Détection du cap ») :
@@ -80,11 +84,16 @@ export class HeadingTracker {
   }
 
   private estimateSpeedKmh(fix: PositionFix, prev: PositionFix | undefined): number {
-    if (typeof fix.speed === 'number' && Number.isFinite(fix.speed) && fix.speed >= 0) return fix.speed * 3.6;
+    if (typeof fix.speed === 'number' && Number.isFinite(fix.speed) && fix.speed >= 0) return Math.min(fix.speed * 3.6, MAX_SPEED_KMH);
     if (!prev) return 0;
-    const dtH = (fix.timestamp - prev.timestamp) / 3_600_000;
-    if (dtH <= 0) return 0;
-    return distanceKm(prev, fix) / dtH;
+    // Deux positions trop rapprochées dans le temps, ou un écart inférieur à leur imprécision,
+    // ne mesurent que le bruit GPS (rafale de positions juste après l'autorisation, par exemple).
+    const dtMs = fix.timestamp - prev.timestamp;
+    if (dtMs < MIN_SPEED_SAMPLE_MS) return 0;
+    const km = distanceKm(prev, fix);
+    const noiseKm = ((fix.accuracy ?? 0) + (prev.accuracy ?? 0)) / 1000;
+    if (km <= noiseKm) return 0;
+    return Math.min(km / (dtMs / 3_600_000), MAX_SPEED_KMH);
   }
 
   private recentHeadings(): number[] {

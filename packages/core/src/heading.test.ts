@@ -41,6 +41,31 @@ describe('HeadingTracker', () => {
     expect(t.current(6 * 60_000).source).toBe('none');
   });
 
+  it('ignores a burst of noisy fixes right after permission', () => {
+    const t = new HeadingTracker();
+    const burst = [
+      { lat: 48.85, lon: 2.35, accuracy: 65 },
+      { lat: 48.8501, lon: 2.3502, accuracy: 30 },
+      { lat: 48.8502, lon: 2.3501, accuracy: 12 },
+    ];
+    let s;
+    for (const [i, f] of burst.entries()) s = t.push({ ...f, heading: null, speed: null, timestamp: i * 40 });
+    expect(s!.speedKmh).toBe(0);
+    expect(s!.source).toBe('none');
+  });
+
+  it('does not take GPS jitter within accuracy for movement', () => {
+    const t = new HeadingTracker();
+    t.push({ ...start, accuracy: 20, heading: null, speed: null, timestamp: 0 });
+    const s = t.push({ ...destination(start, 90, 0.015), accuracy: 20, heading: null, speed: null, timestamp: 2000 });
+    expect(s.speedKmh).toBe(0);
+  });
+
+  it('caps the speed accepted by the API', () => {
+    const t = new HeadingTracker();
+    expect(t.push({ ...start, heading: 90, speed: 200, timestamp: 0 }).speedKmh).toBe(250);
+  });
+
   it('ignores GPS heading below 15 km/h', () => {
     const t = new HeadingTracker();
     expect(t.push({ ...start, heading: 90, speed: 2, timestamp: 0 }).heading).toBeNull();
