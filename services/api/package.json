@@ -1,0 +1,22 @@
+{
+  "name": "@jaugo/api-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/dev.ts",
+    "dev:worker": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@jaugo/api": "workspace:*",
+    "@jaugo/core": "workspace:*",
+    "@jaugo/ingest": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260926.1",
+    "tsx": "^4.23.15",
+    "wrangler": "^4.141.0"
+  }
+}

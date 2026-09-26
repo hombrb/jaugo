@@ -1,0 +1,20 @@
+{
+  "name": "jaugo",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @jaugo/api-service --filter @jaugo/web dev",
+    "dev:api": "pnpm --filter @jaugo/api-service dev",
+    "dev:web": "pnpm --filter @jaugo/web dev",
+    "build": "pnpm --filter @jaugo/web build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.2"
+  }
+}

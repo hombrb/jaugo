@@ -1,0 +1,27 @@
+name = "jaugo-api"
+main = "src/worker.ts"
+compatibility_date = "2026-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Ingestion du flux officiel toutes les 15 minutes.
+[triggers]
+crons = ["*/15 * * * *"]
+
+# Snapshot des stations. Créer le namespace avec :
+#   pnpm wrangler kv namespace create SNAPSHOTS
+# puis remplacer l'id ci-dessous.
+[[kv_namespaces]]
+binding = "SNAPSHOTS"
+id = "00000000000000000000000000000000"
+
+[vars]
+# Origines autorisées (CORS), séparées par des virgules. "*" pour tout autoriser.
+ALLOWED_ORIGINS = "*"
+
+# Parser ~16 Mo de JSON à chaque ingestion dépasse les 10 ms CPU du plan gratuit :
+# le plan Workers Paid (5 $/mois) est requis.
+[limits]
+cpu_ms = 30000
+
+[observability]
+enabled = true

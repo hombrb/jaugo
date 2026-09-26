@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+dist/
+.wrangler/
+.data/
+*.tsbuildinfo
+.env*.local
+.DS_Store
+next-env.d.ts
+test-results/

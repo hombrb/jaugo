@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="ISO-8859-1" standalone="yes"?>
+<pdv_liste>
+  <pdv id="89100001" latitude="4818300" longitude="330900" cp="89100" pop="R">
+    <adresse>84 ROUTE DE MAILLOT</adresse>
+    <ville>SENS</ville>
+    <horaires automate-24-24="">
+      <jour id="1" nom="Lundi" ferme=""/>
+      <jour id="2" nom="Mardi" ferme=""/>
+      <jour id="3" nom="Mercredi" ferme=""/>
+      <jour id="4" nom="Jeudi" ferme=""/>
+      <jour id="5" nom="Vendredi" ferme=""/>
+      <jour id="6" nom="Samedi" ferme=""/>
+      <jour id="7" nom="Dimanche" ferme=""/>
+    </horaires>
+    <services>
+      <service>Toilettes publiques</service>
+      <service>Location de véhicule</service>
+      <service>Vente de gaz domestique (Butane, Propane)</service>
+      <service>Wifi</service>
+      <service>DAB (Distributeur automatique de billets)</service>
+    </services>
+    <prix nom="Gazole" id="1" maj="2026-09-18 09:07:28" valeur="2.469"/>
+    <prix nom="E85" id="3" maj="2026-08-25 10:02:31" valeur="0.859"/>
+    <prix nom="E10" id="5" maj="2026-09-16 09:40:12" valeur="2.259"/>
+    <prix nom="SP98" id="6" maj="2026-09-18 09:07:28" valeur="2.319"/>
+  </pdv>
+  <pdv id="40500002" latitude="4377300" longitude="-56700" cp="40500" pop="R">
+    <adresse>Route de Mont de Marsan</adresse>
+    <ville>Saint-Sever</ville>
+    <horaires automate-24-24="">
+      <jour id="1" nom="Lundi" ferme=""/>
+      <jour id="2" nom="Mardi" ferme=""/>
+      <jour id="3" nom="Mercredi" ferme=""/>
+      <jour id="4" nom="Jeudi" ferme=""/>
+      <jour id="5" nom="Vendredi" ferme=""/>
+      <jour id="6" nom="Samedi" ferme=""/>
+      <jour id="7" nom="Dimanche" ferme=""/>
+    </horaires>
+    <services>
+      <service>Station de gonflage</service>
+      <service>Location de véhicule</service>
+      <service>Piste poids lourds</service>
+      <service>Lavage manuel</service>
+      <service>Vente de gaz domestique (Butane, Propane)</service>
+      <service>DAB (Distributeur automatique de billets)</service>
+    </services>
+    <prix nom="Gazole" id="1" maj="2026-09-23 12:12:41" valeur="2.399"/>
+    <prix nom="GPLc" id="4" maj="2026-09-02 16:40:47" valeur="1.171"/>
+    <prix nom="E10" id="5" maj="2026-09-23 12:12:41" valeur="2.199"/>
+    <prix nom="SP98" id="6" maj="2026-09-23 12:12:41" valeur="2.350"/>
+  </pdv>
+  <pdv id="18200011" latitude="4675200" longitude="241600" cp="18200" pop="A">
+    <adresse>Autoroute A71 - La GazonnièreSens Bourges &#8211; Clermond-Ferrand</adresse>
+    <ville>FARGE ALLICHAMPS</ville>
+    <horaires automate-24-24="">
+      <jour id="1" nom="Lundi" ferme=""/>
+      <jour id="2" nom="Mardi" ferme=""/>
+      <jour id="3" nom="Mercredi" ferme=""/>
+      <jour id="4" nom="Jeudi" ferme=""/>
+      <jour id="5" nom="Vendredi" ferme=""/>
+      <jour id="6" nom="Samedi" ferme=""/>
+      <jour id="7" nom="Dimanche" ferme=""/>
+    </horaires>
+    <services>
+      <service>Toilettes publiques</service>
+      <service>Boutique alimentaire</service>
+      <service>Boutique non alimentaire</service>
+      <service>Restauration à emporter</service>
+      <service>Restauration sur place</service>
+      <service>Station de gonflage</service>
+      <service>Carburant additivé</service>
+      <service>Aire de camping-cars</service>
+      <service>Piste poids lourds</service>
+      <service>Espace bébé</service>
+      <service>DAB (Distributeur automatique de billets)</service>
+    </services>
+    <prix nom="Gazole" id="1" maj="2026-09-26 07:41:00" valeur="2.560"/>
+    <prix nom="GPLc" id="4" maj="2026-09-26 07:41:00" valeur="1.064"/>
+    <prix nom="E10" id="5" maj="2026-09-26 07:41:00" valeur="2.350"/>
+    <prix nom="SP98" id="6" maj="2026-09-26 07:41:00" valeur="2.450"/>
+  </pdv>
+  <pdv id="38230003" latitude="4574500" longitude="518300" cp="38230" pop="R">
+    <adresse>Rue des Ardennes</adresse>
+    <ville>Tignieu-Jameyzieu</ville>
+    <horaires automate-24-24="1">
+      <jour id="1" nom="Lundi" ferme="1">
+        <horaire ouverture="01.00" fermeture="01.00"/>
+      </jour>
+      <jour id="2" nom="Mardi" ferme="1">
+        <horaire ouverture="01.00" fermeture="01.00"/>
+      </jour>
+      <jour id="3" nom="Mercredi" ferme="1">
+        <horaire ouverture="01.00" fermeture="01.00"/>
+      </jour>
+      <jour id="4" nom="Jeudi" ferme="1">
+        <horaire ouverture="01.00" fermeture="01.00"/>
+      </jour>
+      <jour id="5" nom="Vendredi" ferme="1">
+        <horaire ouverture="01.00" fermeture="01.00"/>
+      </jour>
+      <jour id="6" nom="Samedi" ferme="1">
+        <horaire ouverture="01.00" fermeture="01.00"/>
+      </jour>
+      <jour id="7" nom="Dimanche" ferme="1">
+        <horaire ouverture="01.00" fermeture="01.00"/>
+      </jour>
+    </horaires>
+    <services>
+      <service>Automate CB 24/24</service>
+    </services>
+    <prix nom="Gazole" id="1" maj="2026-09-26 09:13:00" valeur="2.371"/>
+    <prix nom="SP95" id="2" maj="2026-09-26 09:13:00" valeur="2.203"/>
+    <prix nom="E85" id="3" maj="2026-09-26 09:13:00" valeur="0.842"/>
+    <prix nom="GPLc" id="4" maj="2026-09-26 09:13:00" valeur="0.998"/>
+    <prix nom="E10" id="5" maj="2026-09-26 09:13:00" valeur="2.142"/>
+    <prix nom="SP98" id="6" maj="2026-09-26 09:13:00" valeur="2.229"/>
+  </pdv>
+</pdv_liste>
