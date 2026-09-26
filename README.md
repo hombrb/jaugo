@@ -86,8 +86,10 @@ Pas encore fait : enrichissement des enseignes via OpenStreetMap (le champ `bran
 
 ## Déploiement
 
-Voir [docs/DEPLOY.md](docs/DEPLOY.md) : GitHub Actions pour l'ingestion, R2 pour les tuiles, Worker gratuit pour l'API
-et Cloudflare Pages pour le web.
+En production, un seul Worker Cloudflare `jaugo` (`wrangler.jsonc` à la racine) sert le site statique et l'API `/v1/*`
+sur la même origine. Workers Builds le redéploie à chaque merge sur `main` et crée une *Preview* par branche.
+L'ingestion tourne dans GitHub Actions et publie les tuiles dans R2 (bucket `jaugo-data`).
+Détails, montage séparé (Pages + Worker API) et dépannage : [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Sécurité routière
 

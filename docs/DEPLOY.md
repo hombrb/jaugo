@@ -23,22 +23,28 @@ Comptez environ 30 minutes la première fois.
 
 ## 1. Vue d'ensemble
 
+Configuration en production : **un seul Worker `jaugo`** (fichier `wrangler.jsonc` à la racine), déployé par
+Workers Builds à chaque push, qui sert à la fois le site statique et l'API sur la même origine (étape 5).
+
 ```
                  toutes les 30 min
-GitHub Actions ─────────────────────▶ Cloudflare R2  (tuiles JSON, ~7 Mo)
+GitHub Actions ─────────────────────▶ Cloudflare R2  (tuiles JSON, ~10 Mo)
  (services/ingest)   ingestion +            ▲
-                     tuiles modifiées       │ lecture seule
+                     tuiles modifiées       │ lecture seule (binding DATA)
                                             │
-Navigateur ──▶ Cloudflare Pages ──────▶ Cloudflare Worker  (services/api)
-               (apps/web, statique)      /v1/search, /v1/stations/:id
+Navigateur ──▶ Cloudflare Worker `jaugo` ───┘
+               /            → site statique (apps/web/out, binding ASSETS)
+               /v1/*        → API (services/api/src/worker.ts)
 ```
 
 | Brique | Rôle | Où | Code |
 | --- | --- | --- | --- |
 | Ingestion | Télécharge le flux officiel (API Opendatasoft, ou flux XML roulez-eco en secours), découpe les stations en tuiles de 0,25° et n'écrit dans R2 que les tuiles modifiées | GitHub Actions | `services/ingest`, `.github/workflows/ingest.yml` |
 | Stockage | Tuiles, index et manifeste | Cloudflare R2, bucket `jaugo-data` | — |
-| API | Lit uniquement les tuiles couvrant le rayon demandé et les garde en cache mémoire | Cloudflare Worker `jaugo-api` | `services/api` |
-| Web app | Export statique Next.js, installable en PWA | Cloudflare Pages | `apps/web` |
+| Site + API | Sert l'export statique et `/v1/*` ; l'API ne lit que les tuiles couvrant le rayon demandé et les garde en cache mémoire | Cloudflare Worker `jaugo` (Workers Builds) | `wrangler.jsonc`, `services/api`, `apps/web` |
+
+Les étapes 6 à 8 décrivent l'autre montage, toujours possible : API seule sur un Worker `jaugo-api`
+(`services/api/wrangler.toml`) et site sur Cloudflare Pages.
 
 La position de l'utilisateur est arrondie à ~100 m par le client et par le serveur, et n'est jamais stockée.
 
@@ -311,7 +317,7 @@ Cloudflare.
 
 ## 9. Vérifications finales
 
-- [ ] `curl https://api.jaugo.app/v1/health` renvoie `"ok":true` et une date `sourceUpdatedAt` de moins d'une heure.
+- [ ] `curl https://jaugo.<sous-domaine>.workers.dev/v1/health` (ou votre domaine) renvoie `"ok":true` et une date `sourceUpdatedAt` de moins d'une heure.
 - [ ] Le site s'ouvre, demande la localisation et affiche le « Meilleur choix » en moins de 2 secondes.
 - [ ] Les filtres (carburant, rayon, mode) relancent la recherche.
 - [ ] La fiche d'une station affiche tous les prix, les horaires et les services.
@@ -327,13 +333,13 @@ Cloudflare.
 
 | Action | Commande ou geste |
 | --- | --- |
-| Déployer une nouvelle version du site | Push sur `main` (option A), ou rebuild + `wrangler pages deploy` (option B) |
-| Déployer une nouvelle version de l'API | `cd services/api && pnpm run deploy:worker` |
+| Déployer site + API (Worker `jaugo`) | Push ou merge sur `main` : Workers Builds redéploie. Chaque autre branche obtient une *Preview* |
+| Montage séparé (étapes 6-7) | API : `cd services/api && pnpm run deploy:worker` ; site : push (Pages) ou `wrangler pages deploy` |
 | Forcer une ingestion | **Actions → Ingestion des prix → Run workflow** |
-| Suivre les erreurs de l'API | Worker → **Logs** (observabilité activée dans `wrangler.toml`), ou `pnpm exec wrangler tail` |
+| Suivre les erreurs de l'API | Worker → **Logs** (observabilité activée dans `wrangler.jsonc`), ou `pnpm exec wrangler tail` |
 | Voir l'état des données | `GET /v1/health` : `generatedAt` donne la date d'ingestion, `sourceUpdatedAt` le dernier prix publié |
 | Revenir à une version précédente de l'API | Worker → **Deployments** → **Rollback** |
-| Revenir à une version précédente du site | Projet Pages → **Deployments** → **Rollback** |
+| Revenir à une version précédente (Worker `jaugo`) | Worker `jaugo` → **Deployments** → **Rollback** (site et API reviennent ensemble) |
 
 Le format des tuiles est versionné par le préfixe `v1/`. Pour un changement de format incompatible, publiez
 sous `v2/` et déployez le Worker correspondant : l'ancienne version continue de fonctionner pendant la transition.
