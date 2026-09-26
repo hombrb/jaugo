@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import '@fontsource-variable/dm-sans';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './globals.css';
 import { ServiceWorker } from '@/components/ServiceWorker';
