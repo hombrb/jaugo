@@ -192,7 +192,7 @@ Pour un domaine personnalisé : Worker `jaugo` → **Settings → Domains & Rout
 
 Wrangler ne trouve pas de configuration à la racine. C'est le cas sur une version du dépôt antérieure à l'ajout de
 `wrangler.jsonc` : vérifiez que la branche déployée le contient. Pour déployer l'API seule à la place, réglez
-**Root directory** sur `services/api` et **Deploy command** sur `pnpm exec wrangler deploy`.
+**Root directory** sur `services/api` et **Deploy command** sur `pnpm exec wrangler deploy --config wrangler.toml` (sans `--config`, Wrangler remonte au `wrangler.jsonc` racine).
 
 ### 5.4 Erreur « The directory specified by the "assets.directory" field … does not exist »
 

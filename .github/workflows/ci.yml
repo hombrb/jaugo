@@ -22,6 +22,6 @@ jobs:
         env:
           NEXT_PUBLIC_API_URL: https://api.example.invalid
       - name: Bundle du Worker (API seule)
-        run: pnpm --filter @jaugo/api-service exec wrangler deploy --dry-run --outdir dist
+        run: pnpm --filter @jaugo/api-service exec wrangler deploy --config wrangler.toml --dry-run --outdir dist
       - name: Bundle du Worker tout-en-un (racine)
         run: services/api/node_modules/.bin/wrangler deploy --dry-run --outdir dist-root
