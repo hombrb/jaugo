@@ -5,8 +5,8 @@ import { useMemo, useState } from 'react';
 import { cx } from '@/lib/cx';
 
 const RANGES = [
+  { days: 7, label: '1 sem.' },
   { days: 30, label: '1 mois' },
-  { days: 90, label: '3 mois' },
   { days: 365, label: '1 an' },
 ] as const;
 
@@ -21,7 +21,7 @@ interface Props {
 
 /** Courbe en escalier du prix relevé chaque jour, avec lecture au doigt. */
 export function PriceHistory({ history, fuel, loading }: Props) {
-  const [days, setDays] = useState<number>(90);
+  const [days, setDays] = useState<number>(30);
   const [hover, setHover] = useState<number | null>(null);
   const points = history?.series[fuel];
   const to = history?.to ?? 0;
