@@ -11,7 +11,13 @@ export interface R2Config {
   secretAccessKey: string;
   bucket: string;
   fetch?: typeof fetch;
+  /** Nouvelles tentatives après une erreur réseau, un 5xx ou un 429 (défaut 3). */
+  retries?: number;
+  /** Délai avant la première nouvelle tentative, doublé à chaque essai (défaut 500 ms). */
+  retryDelayMs?: number;
 }
+
+const isRetryable = (status: number) => status >= 500 || status === 429;
 
 const sha256hex = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
 const hmac = (key: string | Buffer, data: string) => createHmac('sha256', key).update(data).digest();
@@ -66,7 +72,10 @@ export function r2Store(config: R2Config): BlobStore {
   const doFetch = config.fetch ?? fetch;
   const base = `https://${config.accountId}.r2.cloudflarestorage.com/${config.bucket}/`;
 
-  async function request(method: 'GET' | 'PUT', key: string, body?: string) {
+  const retries = config.retries ?? 3;
+  const retryDelayMs = config.retryDelayMs ?? 500;
+
+  async function attempt(method: 'GET' | 'PUT', key: string, body?: string) {
     const url = new URL(base + key.split('/').map(encodeSegment).join('/'));
     const headers: Record<string, string> = body === undefined ? {} : { 'content-type': 'application/json; charset=utf-8' };
     const signed = signV4({
@@ -81,6 +90,21 @@ export function r2Store(config: R2Config): BlobStore {
       date: new Date(),
     });
     return doFetch(url, { method, headers: { ...headers, ...signed }, body });
+  }
+
+  /** R2 renvoie parfois un 502 passager : on réessaie (en re-signant) plutôt que d'abandonner tout le run. */
+  async function request(method: 'GET' | 'PUT', key: string, body?: string): Promise<Response> {
+    for (let i = 0; ; i++) {
+      let res: Response | undefined;
+      try {
+        res = await attempt(method, key, body);
+      } catch (e) {
+        if (i >= retries) throw e;
+      }
+      if (res && (!isRetryable(res.status) || i >= retries)) return res;
+      await res?.body?.cancel();
+      await new Promise((r) => setTimeout(r, retryDelayMs * 2 ** i));
+    }
   }
 
   return {
