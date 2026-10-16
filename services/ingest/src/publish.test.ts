@@ -94,4 +94,45 @@ describe('signV4', () => {
     expect(calls[1]!.url).toBe('https://acc.r2.cloudflarestorage.com/jaugo-data/v1/tiles/195_9.json');
     expect((calls[1]!.init.headers as Record<string, string>).authorization).toMatch(/Credential=k\/\d{8}\/auto\/s3\/aws4_request/);
   });
+
+  it('retries transient R2 failures', async () => {
+    const statuses: (number | 'network')[] = [502, 'network', 200];
+    let calls = 0;
+    const store = r2Store({
+      accountId: 'acc',
+      accessKeyId: 'k',
+      secretAccessKey: 's',
+      bucket: 'jaugo-data',
+      retryDelayMs: 0,
+      fetch: (async () => {
+        const s = statuses[calls++]!;
+        if (s === 'network') throw new TypeError('fetch failed');
+        return new Response('bad gateway', { status: s });
+      }) as unknown as typeof fetch,
+    });
+    await store.put('v1/tiles/173_10.json', '[]');
+    expect(calls).toBe(3);
+  });
+
+  it('gives up after the last retry and does not retry client errors', async () => {
+    let calls = 0;
+    const make = (status: number) =>
+      r2Store({
+        accountId: 'acc',
+        accessKeyId: 'k',
+        secretAccessKey: 's',
+        bucket: 'jaugo-data',
+        retries: 2,
+        retryDelayMs: 0,
+        fetch: (async () => {
+          calls++;
+          return new Response('nope', { status });
+        }) as unknown as typeof fetch,
+      });
+    await expect(make(502).put('a.json', '[]')).rejects.toThrow('HTTP 502');
+    expect(calls).toBe(3);
+    calls = 0;
+    await expect(make(403).put('a.json', '[]')).rejects.toThrow('HTTP 403');
+    expect(calls).toBe(1);
+  });
 });
